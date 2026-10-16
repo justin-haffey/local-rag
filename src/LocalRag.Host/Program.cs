@@ -11,6 +11,7 @@ using LocalRag.Infrastructure.Management;
 using LocalRag.Infrastructure.Processing;
 using LocalRag.Infrastructure.Sqlite;
 using LocalRag.Infrastructure.Weaviate;
+using LocalRag.Infrastructure.VectorStore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ModelContextProtocol.AspNetCore;
@@ -18,6 +19,7 @@ using ModelContextProtocol.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 ConfigureLocalOverridePrecedence(builder.Configuration);
 builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<LocalRagOptions>, LocalRagOptionsValidator>();
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<LocalRagOptions>, LocalRagOptionsCompatibilityPostConfigure>();
 builder.Services.AddOptions<LocalRagOptions>()
     .Bind(builder.Configuration.GetSection(LocalRagOptions.SectionName))
     .ValidateOnStart();
@@ -38,6 +40,8 @@ builder.Services.AddSingleton<SqliteSourceRegistry>();
 builder.Services.AddSingleton<ISourceRegistry>(services => services.GetRequiredService<SqliteSourceRegistry>());
 builder.Services.AddSingleton<SqliteIndexStateStore>();
 builder.Services.AddSingleton<IIndexStateStore>(services => services.GetRequiredService<SqliteIndexStateStore>());
+builder.Services.AddSingleton<SqliteVectorStoreIdentityStore>();
+builder.Services.AddSingleton<IVectorStoreIdentityStore>(services => services.GetRequiredService<SqliteVectorStoreIdentityStore>());
 builder.Services.AddSingleton<ChunkProfileOperationGate>();
 builder.Services.AddSingleton<IChunkProfileOperationGate>(services => services.GetRequiredService<ChunkProfileOperationGate>());
 builder.Services.AddSingleton<SqliteChunkProfileStateStore>(services => new SqliteChunkProfileStateStore(
@@ -85,15 +89,7 @@ builder.Services.AddSingleton<BgeOnnxEmbeddingService>(services => new BgeOnnxEm
     services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalRagOptions>>(),
     services.GetRequiredService<BertWordPieceTokenizer>()));
 builder.Services.AddSingleton<IEmbeddingService>(services => services.GetRequiredService<BgeOnnxEmbeddingService>());
-builder.Services.AddHttpClient<IVectorStore, WeaviateVectorStore>((services, client) =>
-{
-    var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalRagOptions>>().Value.Weaviate;
-    client.BaseAddress = new Uri(options.Endpoint.TrimEnd('/') + "/", UriKind.Absolute);
-    client.Timeout = TimeSpan.FromSeconds(options.RequestTimeoutSeconds);
-    if (!string.IsNullOrWhiteSpace(options.ApiKey)) client.DefaultRequestHeaders.Authorization = new("Bearer", options.ApiKey);
-});
-builder.Services.AddTransient<IManagementVectorStore>(services =>
-    (IManagementVectorStore)services.GetRequiredService<IVectorStore>());
+builder.Services.AddSelectedVectorStore();
 builder.Services.AddSingleton<IndexWorkChannel>();
 builder.Services.AddSingleton<OperationalMetrics>();
 builder.Services.AddSingleton<IndexJobStore>();
@@ -114,7 +110,7 @@ builder.Services.AddHostedService<IndexWorker>();
 builder.Services.AddHostedService<ReconciliationService>();
 builder.Services.AddHealthChecks()
     .AddCheck<SqliteHealthCheck>("sqlite", failureStatus: HealthStatus.Unhealthy)
-    .AddCheck<WeaviateHealthCheck>("weaviate", failureStatus: HealthStatus.Degraded)
+    .AddCheck<VectorStoreHealthCheck>("vector-store", failureStatus: HealthStatus.Degraded)
     .AddCheck<MaintenanceHealthCheck>("maintenance", failureStatus: HealthStatus.Unhealthy)
     .AddCheck<EmbeddingAssetsHealthCheck>("embedding-assets", failureStatus: HealthStatus.Degraded);
 builder.Services.AddAuthentication(LocalTokenAuthenticationHandler.SchemeName)
@@ -163,7 +159,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    Predicate = check => check.Name is "sqlite" or "weaviate" or "embedding-assets" or "maintenance",
+    Predicate = check => check.Name is "sqlite" or "vector-store" or "embedding-assets" or "maintenance",
     ResultStatusCodes =
     {
         [HealthStatus.Healthy] = StatusCodes.Status200OK,

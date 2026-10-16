@@ -1,12 +1,12 @@
 # Local RAG
 
-**Quickly RAG-ify any project folder.**  Local RAG indexes local folders using a fast local **ONNX** **embedding model** and stores externally generated vectors in a **Weaviate** instance.
+**Quickly RAG-ify any project folder.** Local RAG indexes local folders with a fast local **ONNX embedding model** and stores searchable chunks in either embedded **LanceDB** or an external local **Weaviate** instance.
 
 ## Introduction
 
 Local-First Agentic RAG for Developers
 
-This project is a local-first Retrieval-Augmented Generation platform designed for developers who want their coding assistants and autonomous agents to understand real repositories without surrendering source code to a cloud service. Developers can register folders directly from Visual Studio Code, where the system continuously discovers, parses, chunks, embeds, and indexes source files, documentation, configuration, and project metadata. The platform is built on C#/.NET, ASP.NET Core, SQLite, Weaviate, Docker, and local embedding models, giving engineers a practical foundation for semantic, lexical, and hybrid search across everything from small applications to multi-gigabyte monorepos.
+This project is a local-first Retrieval-Augmented Generation platform designed for developers who want their coding assistants and autonomous agents to understand real repositories without surrendering source code to a cloud service. Developers can register folders directly from Visual Studio Code, where the system continuously discovers, parses, chunks, embeds, and indexes source files, documentation, configuration, and project metadata. The platform is built on C#/.NET, ASP.NET Core, SQLite, a selectable LanceDB or Weaviate vector store, and local embedding models.
 
 The core architecture is intentionally agent-ready: a hosted C# Model Context Protocol (MCP) server exposes structured, read-only tools for source discovery, hybrid search, chunk retrieval, similarity search, context expansion, and index health. AI coding assistants and external agent hosts can retrieve precise, source-scoped context with file paths, symbols, line ranges, scores, hashes, and neighboring chunks—without receiving direct access to the file system or vector database. REST, MCP, VS Code, CLI, and automation clients all share the same application services, ensuring consistent ranking, authorization, filtering, and response contracts across every integration surface.
 
@@ -18,13 +18,14 @@ Engineers can extend the platform through pluggable parsers, language-aware chun
 
 - **Windows Host App -** Hosts the Synchronization engine, MCP Server and ONNX embedding model runtime.
 - **VS Code Extension (VSIX) -** `Right-click → Local RAG` provides folder-scoped index, toggle, refresh, and status actions, while the **Local RAG Search** Explorer view provides safe in-editor retrieval.
-- **Weaviate -** Stored chunked vectors in a local Weaviate database (Docker hosted container or Weaviate cloud).
+- **Vector store -** Choose embedded LanceDB for an in-process, no-service database or connect to an externally managed local Weaviate endpoint.
 
 ### Prerequisites
 
 - .NET SDK 10.0.302
 - Node.js 22+ for the VS Code extension
-- A local Weaviate endpoint at `http://127.0.0.1:8080`, bound to loopback, with no vectorizer module
+- For source builds: the pinned Rust 1.91/MSVC native toolchain documented in [`src/LocalRag.LanceDb.Native/README.md`](src/LocalRag.LanceDb.Native/README.md)
+- Only when selecting Weaviate: a local endpoint such as `http://127.0.0.1:8080`, bound to loopback, with no vectorizer module
 - BGE Small English v1.5 ONNX assets in `%LOCALAPPDATA%\LocalRag\models\bge-small-en-v1.5`: `model.onnx` and `vocab.txt`
 
 Provision the model explicitly; the bootstrap downloads the pinned official assets and verifies their SHA-256 hashes before installation:
@@ -35,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-LocalRagEm
 
 ### Configuration
 
-Defaults are in [`src/LocalRag.Host/appsettings.json`](src/LocalRag.Host/appsettings.json). Copy `appsettings.Local.json.example` to `appsettings.Local.json` for local overrides, or use environment variables such as `LocalRag__Weaviate__Endpoint` and `LocalRag__Weaviate__ApiKey`.
+Defaults are in [`src/LocalRag.Host/appsettings.json`](src/LocalRag.Host/appsettings.json). Set `LocalRag__VectorStore__Provider` to exactly `LanceDb` or `Weaviate`. LanceDB uses `LocalRag__VectorStore__LanceDb__Path`; Weaviate uses `LocalRag__VectorStore__Weaviate__Endpoint`. Legacy `LocalRag__Weaviate__*` settings remain compatible when no schema-v2 Weaviate section is supplied. Exactly one provider is active and there is no automatic fallback or cross-provider migration.
 
 Structural chunking is enabled by default for C#, TypeScript/JavaScript, Python, Markdown, JSON, YAML, TOML, and the XML family (`.xml`, `.csproj`, `.props`, and `.targets`). Unsupported or malformed files use the mandatory generic line-preserving fallback. Every chunk records its kind, symbol/qualified symbol when available, structural locator, chunker ID/version, profile fingerprint, and exact line range. Both structural and generic chunks use the configured BERT WordPiece tokenizer as the final model-limit check.
 
@@ -58,11 +59,11 @@ The following `LocalRag:Indexing` settings are validated when the host starts:
 | `ReconciliationDispatchPollSeconds` | 5 | 1-60 | Maximum idle delay before durable due work is checked |
 | `ReconciliationHistoryLimit` | 20 | 1-100 | Successful/cancelled generations retained per source after a later checkpoint |
 
-Environment-variable overrides use the normal double-underscore form, for example `LocalRag__Indexing__MaxConcurrentReconciliations=2`. Increase concurrency only when local ONNX, disk, and Weaviate capacity can sustain it. Keep the renewal interval comfortably below the lease duration; startup validation rejects unsafe combinations.
+Environment-variable overrides use the normal double-underscore form, for example `LocalRag__Indexing__MaxConcurrentReconciliations=2`. Increase concurrency only when local ONNX, disk, and selected vector-store capacity can sustain it. Keep the renewal interval comfortably below the lease duration; startup validation rejects unsafe combinations.
 
 Authenticated REST source responses and the `rag_list_sources` / `rag_get_source_status` MCP tools include an additive `recovery` object. `Clean` means the completed generation has caught up, `Queued` means durable work is waiting or backing off, `Running` is displayed as **Recovering** by the VS Code extension, and `Degraded` means automatic recovery needs attention. Status includes bounded causes, generation watermarks, safe failure codes/summaries, timestamps, and changed/deleted/unchanged counts. It does not expose source roots, relative paths, file content, lease identifiers, stack traces, or raw exception messages.
 
-For a degraded source, first verify that its registered folder, Weaviate endpoint, and local model assets are available. Then select the Local RAG status item in VS Code and choose **Queue recovery**, or call `POST /api/v1/sources/{sourceId}/reindex`. Do not edit the SQLite recovery tables or delete vector data manually. A restart preserves queued/running obligations and recovers expired leases; only one active host may use a given Local RAG data directory.
+For a degraded source, first verify that its registered folder, selected vector store, and local model assets are available. For LanceDB, check that the configured path is writable, the packaged native manifest/DLL are intact, and another host does not own the path. Then select the Local RAG status item in VS Code and choose **Queue recovery**, or call `POST /api/v1/sources/{sourceId}/reindex`. Do not edit SQLite recovery tables or delete vector data manually.
 
 The authenticated `/metrics` endpoint reports bounded request causes, watcher overflows, runs/outcomes/retries, recovered leases, durations, result counts, and current dirty/degraded gauges without source-, path-, content-, error-, or lease-labelled dimensions.
 
@@ -84,7 +85,7 @@ When `LOCALRAG_MCP_TOKEN` is available, the extension uses it to launch the back
 
 The separate `local-rag-mgmt` plugin provides explicitly invoked `rag-index`, `rag-remove-index`, and `rag-reset` skills through `/management/mcp`. Management is disabled by default. To enable it, configure `LocalRag__Management__Enabled=true` and set a high-entropy `LocalRag__Management__Token` that is different from the standard token; expose the same value to the plugin as `LOCALRAG_MANAGEMENT_TOKEN`.
 
-Removal and reset use a two-call confirmation flow. Reset irreversibly recreates only the configured Local RAG SQLite database and the ownership-verified, loopback Weaviate collection; source folders, models, configuration, and unrelated collections/files are preserved. If reset fails after destructive work begins, `/health/ready` remains unhealthy and `reset-state.json` remains in the configured data directory. Correct the dependency problem and invoke `rag-reset` again, including a new explicit confirmation. Do not delete the recovery marker or retry against a shared, remote, or ownership-unverified Weaviate instance.
+Removal and reset use a two-call confirmation flow. Reset irreversibly recreates only the configured Local RAG SQLite database and the selected ownership-verified vector target: the LocalRAG LanceDB table or the loopback Weaviate collection. Source folders, models, configuration, unrelated LanceDB tables, and unrelated Weaviate collections are preserved. If reset fails after destructive work begins, `/health/ready` remains unhealthy and `reset-state.json` remains in the configured data directory.
 
 ### Build and Run
 
@@ -109,7 +110,7 @@ The script restores extension dependencies, publishes the Windows x64 backend, c
 
 To require real local inference during test execution, set `LOCALRAG_ONNX_TESTS=1`. To run live Weaviate integration tests, set `WEAVIATE_TEST_ENDPOINT=http://127.0.0.1:8080`. FEATURE-01's paired 32-query retrieval evaluation additionally uses `LOCALRAG_STRUCTURAL_EVAL=1` and can write its machine-readable evidence to `LOCALRAG_EVALUATION_REPORT`.
 
-The extension manages only the packaged backend process. If Weaviate or model assets are unavailable, `/health/ready` becomes degraded and the extension provides an actionable error.
+The extension manages only the packaged backend process. It does not manage Weaviate. If the selected vector store, native LanceDB asset, or model assets are unavailable, `/health/ready` becomes unhealthy and the extension provides provider-aware repair guidance.
 
 ## Key Features
 

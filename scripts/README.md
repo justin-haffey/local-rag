@@ -2,7 +2,7 @@
 
 This directory contains the scripts used to publish the Windows host, package the VS Code extension, provision the local embedding model, and build the Windows installer.
 
-The product name is **LocalRAG** and the host executable/project is **`LocalRag.Host`**. Weaviate is an external prerequisite. None of these scripts install, start, stop, or configure Weaviate or Docker.
+The product name is **LocalRAG** and the host executable/project is **`LocalRag.Host`**. The Windows x64 package supports one selected vector store: embedded LanceDB or external local Weaviate. None of these scripts install, start, stop, or configure Weaviate or Docker.
 
 ## Script overview
 
@@ -15,7 +15,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Publish-Backen
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Publish-Backend.ps1 -Configuration Debug
 ```
 
-The publish output is written to `src\LocalRag.Host\bin\win-x64\`. This is the host project's self-contained publish directory, not the final per-user installation directory. It contains `LocalRag.Host.exe`, `LocalRag.Host.dll`, the `.deps.json` and `.runtimeconfig.json` files, `appsettings.json`, .NET runtime files, native dependencies such as `onnxruntime.dll` and `e_sqlite3.dll`, and the other files needed for a self-contained launch.
+The publish output is written to `src\LocalRag.Host\bin\win-x64\`. The script also runs `Build-LanceDbNative.ps1`, which performs a locked Rust build, stages `localrag_lancedb.dll` and its PDB, generates a Cargo dependency/license inventory, writes the hashed ABI manifest, and validates the real PE machine and exports. Rust 1.91.0, Protocol Buffers, and the Visual Studio 2022 C++ build tools must be available.
+
+### `Build-LanceDbNative.ps1`
+
+Builds and packages the pinned win-x64 Rust `cdylib` into a specified host output directory. Tool paths can be supplied explicitly with `-CargoPath`, `-ProtocPath`, and `-VsDevCmdPath`; otherwise the script resolves standard installations. Runtime download of native code is not supported.
 
 ### `Package-VsCodeExtension.ps1`
 
@@ -49,7 +53,7 @@ The default model directory is `%LOCALAPPDATA%\LocalRag\models\bge-small-en-v1.5
 
 ### `Build-Installer.ps1`
 
-Builds the complete per-user Windows setup executable. It publishes the host into the host project's `bin` directory, validates the required host files, builds a host-free VSIX, verifies the VSIX layout, validates and stages the model assets, compiles `src\installer\LocalRag.iss` with Inno Setup 6, and writes the setup executable plus an adjacent SHA-256 sidecar file.
+Builds the complete per-user Windows x64 setup executable. It publishes the host into the host project's `bin` directory, validates the required host files and LanceDB native package, builds a host-free VSIX, verifies the VSIX layout, validates and stages the model assets, compiles `src\installer\LocalRag.iss` with Inno Setup 6, and writes the setup executable plus an adjacent SHA-256 sidecar file.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Installer.ps1
@@ -69,6 +73,33 @@ Important options:
 The temporary `.installer-stage-<guid>` directory is created under the output directory and removed after the build, including when the build fails. The final setup output is normally `artifacts\LocalRag-Setup-<version>.exe` and `artifacts\LocalRag-Setup-<version>.exe.sha256`.
 
 `embedding-model.manifest.json` is not a script. It pins the model repository, revision, URLs, file sizes, and SHA-256 hashes consumed by `Install-LocalRagEmbeddingModel.ps1` and `Build-Installer.ps1`.
+
+### `Test-LanceDbNativePackage.ps1`
+
+Validates the native package already present in a Windows x64 host publish directory. It fails closed unless `lancedb-native.manifest.json` contains exactly the supported manifest fields, schema version 1, ABI version 1, RID `win-x64`, DLL name `localrag_lancedb.dll`, a matching SHA-256, the exact ABI-v1 export list, and resolvable license declarations. Production validation also parses the PE header and resolves every export from the binary.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-LanceDbNativePackage.ps1 -HostPublishDirectory .\src\LocalRag.Host\bin\win-x64
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-InstallerPackaging.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-InstallerScript.Tests.ps1
+```
+
+The manifest fixture test uses `-SkipBinaryInspection` only for its four-byte negative-test fixture. The locked release build always performs binary inspection, and `LanceDbNativeIntegrationTests` exercises the staged DLL through the managed ABI.
+
+### `Test-LanceDbSupplyChain.ps1`
+
+Runs the Windows-x64 Cargo dependency-graph and RustSec gates. LanceDB 0.31.0
+includes `lance-testing`; its Linux-only profiling edge locks `quick-xml 0.26.0`,
+which has RUSTSEC-2026-0194 and RUSTSEC-2026-0195. The script first proves that
+crate is absent from the `x86_64-pc-windows-msvc` graph, then applies only those
+two target-inapplicable lockfile exceptions. The upstream `paste 1.0.15`
+unmaintained advisory remains visible as a non-vulnerability warning.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-LanceDbSupplyChain.ps1 `
+  -CargoPath cargo.exe `
+  -CargoAuditPath cargo-audit.exe
+```
 
 ## Publishing and installation layout
 
@@ -97,12 +128,16 @@ Final per-user installation
       \- LocalRag.Host.deps.json
       \- LocalRag.Host.runtimeconfig.json
       \- appsettings.json
+      \- lancedb-native.manifest.json
+      \- localrag_lancedb.dll
+      \- declared native license files
       \- .NET runtime and native dependency files
 
 Mutable per-user LocalRAG data
 \- %LOCALAPPDATA%\LocalRag\
    \- installation.json     # installed host path and version
-   \- install-settings.json  # non-secret Weaviate endpoint
+   \- install-settings.json  # schema-v2 selected provider settings
+   \- data\lancedb\          # mutable embedded store when LanceDb is selected
    \- models\bge-small-en-v1.5\
       \- model.onnx
       \- vocab.txt
@@ -139,4 +174,6 @@ Run the repository tests separately when changing host code:
 dotnet test .\LocalRag.sln -c Release
 ```
 
-The installer collects the external Weaviate base URL and port, defaulting to `http://localhost` and `8080`, and stores the resulting endpoint as `http://localhost:8080`. A connectivity check is advisory only; an unavailable Weaviate endpoint must not prevent the host, model, or VS Code extension from being installed.
+Fresh interactive installation recommends LanceDB and permits external Weaviate. Fresh unattended installation requires `/PROVIDER=LanceDb` or `/PROVIDER=Weaviate`; use `/LANCEDBPATH` only for LanceDB and `/WEAVIATEBASEURL` plus `/WEAVIATEPORT` only for Weaviate. Valid schema-v1 and schema-v2 repairs/upgrades preserve their provider and settings. Provider mismatches and corrupt/newer settings are refused before installer writes.
+
+The extension launches the host with `LocalRag__VectorStore__Provider` and exactly one matching `LocalRag__VectorStore__LanceDb__Path` or `LocalRag__VectorStore__Weaviate__Endpoint`. The VS Code `localRag.weaviateEndpoint` override applies only to Weaviate.

@@ -3,7 +3,7 @@
 Links:  
 Plan: [.swe/03-PLAN/PLAN-02-PHASE2-RETRIEVAL-QUALITY-OPERATIONAL-HARDENING.md](../03-PLAN/PLAN-02-PHASE2-RETRIEVAL-QUALITY-OPERATIONAL-HARDENING.md)  
 Modules: publish/package/service scripts, installer discovery schema, host project, extension installer settings/launch, CI release matrix  
-ADRs: No standalone ADR exists; DESIGN.md Sections 5.2 and 14.2 govern the draft. Supported RIDs, package formats, service modes, paths, and discovery/upgrade policy require an accepted packaging ADR before Ready.
+ADRs: [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md) governs vector-provider/native packaging. DESIGN.md Sections 5.2 and 14.3 govern the broader draft. Supported RIDs, package formats, service modes, paths, and discovery/upgrade policy still require an accepted packaging ADR before Ready.
 
 ---
 
@@ -13,7 +13,7 @@ ADRs: No standalone ADR exists; DESIGN.md Sections 5.2 and 14.2 govern the draft
 - [ ] Define versioned platform-neutral installation discovery, per-user data/model/config paths, upgrade/rollback, and retention.
 - [ ] Parameterize host publishing and verify self-contained native dependencies for every selected RID.
 - [ ] Refactor extension discovery/process launch to remove Windows-only `.exe`, `LOCALAPPDATA`, and path assumptions.
-- [ ] Add approved install/uninstall/service scripts/packages while preserving advisory-only external Weaviate configuration.
+- [ ] Add approved install/uninstall/service scripts/packages while preserving FEATURE-10's selected-provider discovery and native-asset contract.
 - [ ] Add artifact manifests/checksums, content validation, missing/corrupt/upgrade/uninstall negative tests, and CI matrix.
 - [ ] Run platform-native build/install/launch/health/search/upgrade/uninstall smoke tests; record exact evidence.
 - [ ] Update installation, repair, supported-platform, service, data-retention, Weaviate, and release documentation.
@@ -22,7 +22,7 @@ ADRs: No standalone ADR exists; DESIGN.md Sections 5.2 and 14.2 govern the draft
 
 ## Purpose
 
-Deliver a standalone LocalRAG host that can be published, installed, discovered, launched, repaired, upgraded, and removed on every explicitly supported Phase 2 platform without taking ownership of Weaviate.
+Deliver a standalone LocalRAG host that can be published, installed, discovered, launched, repaired, upgraded, and removed on every explicitly supported Phase 2 platform while preserving ADR-006 provider selection and ownership boundaries.
 
 ---
 
@@ -47,7 +47,7 @@ Deliver a standalone LocalRAG host that can be published, installed, discovered,
 
 ### Out of scope
 
-- Bundling or managing Weaviate/Docker, network/team hosting, unsupported distributions/architectures, and native installer formats not approved for Phase 2.
+- Bundling or managing Weaviate/Docker, implementing LanceDB provider semantics owned by FEATURE-10, network/team hosting, unsupported distributions/architectures, and native installer formats not approved for Phase 2.
 
 ---
 
@@ -55,7 +55,7 @@ Deliver a standalone LocalRAG host that can be published, installed, discovered,
 
 - R2.8-rid_packages: every advertised RID artifact is self-contained, versioned, checksummed, content-validated, and smoke-tested on a matching environment.
 - R2.8-discovery: one versioned installation record exposes host executable, version, platform/RID, and compatible non-secret settings without embedding credentials.
-- R2.8-external_weaviate: setup accepts/stores a non-secret endpoint and may warn on connectivity, but never installs/starts/stops/configures Weaviate/Docker.
+- R2.8-provider_package: setup packages/discovers the selected provider per ADR-006; Weaviate stays external, while LanceDB native assets are versioned, checksummed, and installed with the host.
 - Extension launch uses platform APIs/paths and the existing token environment boundary; no committed secret.
 - Mutable user data/model retention and host-version cleanup are explicit and recoverable.
 - Missing/corrupt discovery/host/native dependency produces repair guidance, not silent fallback to arbitrary executables.
@@ -71,13 +71,13 @@ Deliver a standalone LocalRAG host that can be published, installed, discovered,
 1. Install and launch
    - Actor: User/installer and VS Code extension
    - Trigger: Install an approved package and activate extension.
-   - Steps: Validate/copy host/model; write discovery/settings; extension resolves native executable; launch with token/Weaviate endpoint; poll health.
-   - Result: Standalone host is live and ready when external dependencies are available.
-2. Install with unavailable Weaviate
+   - Steps: Validate/copy host/model and selected-provider assets; write discovery/settings; extension resolves native executable; launch with token/provider configuration; poll health.
+   - Result: Standalone host is live and ready when selected-provider dependencies are available.
+2. Install with unavailable selected provider
    - Actor: Installer
    - Trigger: Connectivity probe fails.
    - Steps: Warn/advisory log; continue host/model/extension installation; runtime readiness explains dependency.
-   - Result: Installation succeeds without managing external Weaviate.
+   - Result: External-Weaviate installation succeeds with an advisory; corrupt/missing embedded native assets fail package validation before install.
 3. Upgrade/uninstall
    - Actor: User/package workflow
    - Trigger: New version or removal.
@@ -98,13 +98,13 @@ Deliver a standalone LocalRAG host that can be published, installed, discovered,
 ## System Behaviour
 
 - Entry points: publish/package/install/uninstall/service scripts, extension activation/discovery/launch, host startup/health.
-- Reads from: project/package manifests, platform environment/path APIs, installation/settings records, model manifest, external endpoint.
+- Reads from: project/package/native manifests, platform environment/path APIs, installation/settings records, model manifest, and selected-provider configuration.
 - Writes to: versioned host installation, discovery/settings, selected service registration, artifacts/checksums; mutable data only per policy.
 - Side effects / emitted events: installation/service changes and process launch within approved platform scope.
 - Idempotency: repeated install/repair is safe; versioned paths and atomic discovery update prevent mixed files.
-- Error handling: fail package validation on missing/corrupt host/model/native files; keep external Weaviate failure advisory at install and degraded at runtime.
+- Error handling: fail package validation on missing/corrupt host/model/embedded-provider native files; keep external Weaviate failure advisory at install and degraded at runtime.
 - Security / permissions: per-user/least privilege by default; tokens never written to discovery/settings; validate executable path ownership/scope.
-- Feature flags / toggles: service mode/package type per approved platform; no Weaviate management toggle.
+- Feature flags / toggles: service mode/package type per approved platform; provider selection is owned by FEATURE-10 and has no automatic fallback.
 - Performance / SLAs: installation/publish bounded; host startup/readiness measured separately from unavailable external dependencies.
 - Observability: package version/RID/hash/content manifest and safe installer/launch/health diagnostics.
 
@@ -119,7 +119,7 @@ flowchart LR
     C --> D[Install per user]
     D --> E[Write versioned discovery]
     E --> F[Extension launches host]
-    F --> G[External Weaviate and health smoke]
+    F --> G[Selected provider and health smoke]
 ~~~
 
 ---
@@ -128,9 +128,9 @@ flowchart LR
 
 ### Test environment
 
-- Environment / stack: matching native or explicitly approved CI runners for every selected RID, supported VS Code, real model assets, external Weaviate.
+- Environment / stack: matching native or explicitly approved CI runners for every selected RID, supported VS Code, real model assets, external Weaviate, and embedded LanceDB assets when selected.
 - Data and reset strategy: disposable test account/home/data roots where possible; explicit install paths; preserve/copy fixture mutable data for upgrade/uninstall tests.
-- External dependencies: real platform host, native ONNX/SQLite/PDF/OCR libraries, model assets, VS Code CLI, and external Weaviate for release smoke.
+- External dependencies: real platform host, native ONNX/SQLite/PDF/OCR/LanceDB libraries, model assets, VS Code CLI, and external Weaviate for provider-compatibility smoke.
 
 ### Test commands
 
@@ -147,7 +147,7 @@ flowchart LR
 | -- | ----------- | ----------------------------- | --------------- | ------------ |
 | POS-08-001 | Build/install/launch each approved RID | Packaging/E2E | Complete verified host runs health/live | Matching runner |
 | POS-08-002 | Extension discovery and launch | UI/E2E | Correct native executable/token/endpoint used | Platform paths |
-| POS-08-003 | Live inference and Weaviate search | E2E | Ready health and indexed/searchable fixture | Real dependencies |
+| POS-08-003 | Live inference and selected-provider search | E2E | Ready health and indexed/searchable fixture | Real LanceDB and Weaviate matrix |
 
 **Negative scenarios**
 
@@ -185,7 +185,7 @@ flowchart LR
 
 - Behaviour matches R2.8 rules and the accepted platform/package ADR.
 - Every advertised RID passes native build/install/launch/health/inference/live-search/upgrade/uninstall tests.
-- Negative/corrupt/unsupported/dependency-unavailable cases pass and do not manage Weaviate.
+- Negative/corrupt/unsupported/dependency-unavailable cases pass and preserve ADR-006 provider ownership boundaries.
 - Static analysis, package content/hash/version, secret, and permissions checks pass.
 - Supported platforms, package formats, service modes, paths, discovery schema, repair, retention, and rollback docs are updated.
 - FEATURE-08 and PLAN-02 release evidence is recorded and explicitly reviewed.

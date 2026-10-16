@@ -18,7 +18,7 @@ This document defines a local-first Retrieval-Augmented Generation (RAG) platfor
 
 The hosted MCP server is a first-class integration surface for AI coding assistants and external agent hosts. It exposes controlled search, vector, metadata, and index-inspection operations over Streamable HTTP while reusing the same application services as the VS Code and REST interfaces.
 
-The design is local by default. Source files, embeddings, metadata, and search results remain on the developer workstation unless the operator explicitly configures a remote embedding model, remote Weaviate instance, or network-accessible MCP endpoint.
+The design is local by default. Source files, embeddings, metadata, and search results remain on the developer workstation unless the operator explicitly configures a remote embedding model, remote Weaviate instance, or network-accessible MCP endpoint. The selected searchable store is either an operator-managed Weaviate endpoint or in-process LanceDB under the LocalRAG data directory, as governed by [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md).
 
 ---
 
@@ -695,7 +695,18 @@ Changing model, dimensions, normalization, or distance metric requires a new pro
 
 ---
 
-## 5.9 Weaviate Integration
+## 5.9 Vector Store Integration
+
+`IVectorStore` is the application boundary for readiness, upsert, chunk/source deletion, and lexical/vector/hybrid search. Exactly one provider is active per host:
+
+1. **External Weaviate**
+   - Retains the current HTTP adapter, collection schema, externally supplied vectors, and operator-managed lifecycle.
+2. **Embedded LanceDB**
+   - Runs in-process through a LocalRAG-owned native ABI over the pinned official LanceDB Rust SDK.
+   - Uses an owned local path, versioned table/schema, cosine vectors, BM25 content index, and scalar/filter support.
+   - Requires no Node, Python, Docker, database child process, or network listener.
+
+Provider selection, native packaging, compatibility, ownership, reset, and switching restrictions are governed by [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md). SQLite remains operational truth for both providers. Provider-specific scores must be normalized/fused behind the shared contract; authorization, filters, limits, and public REST/MCP semantics cannot diverge.
 
 ### Collection Model
 
@@ -1025,7 +1036,7 @@ Indexed files are untrusted content. The system must:
 |---|---|
 | Backend restart | Reload sources, reconcile watchers, resume pending jobs |
 | Watcher overflow | Mark source dirty and run reconciliation scan |
-| Weaviate unavailable | Pause writes, retry with backoff, retain jobs |
+| Selected vector store unavailable, locked, or corrupt | Pause writes, retry only transient failures, retain jobs, expose provider-safe degraded/unhealthy state |
 | Embedding model unavailable | Queue work and expose degraded status |
 | File locked | Retry after stability delay |
 | File deleted during read | Treat as delete candidate after reconciliation |
@@ -1147,10 +1158,16 @@ chunking:
 embedding:
   profile: local-onnx-default
 
-weaviate:
-  endpoint: http://127.0.0.1:8080
-  collection: RagChunk_v1
-  batchSize: 100
+vectorStore:
+  provider: Weaviate
+  weaviate:
+    endpoint: http://127.0.0.1:8080
+    collection: RagChunk_v1
+    batchSize: 100
+  lanceDb:
+    path: "%LOCALAPPDATA%\\LocalRag\\vectors\\lancedb"
+    table: rag_chunks_v1
+    batchSize: 100
 
 privacy:
   exposeAbsolutePaths: false
@@ -1200,7 +1217,13 @@ volumes:
 
 Production and shared-host configurations must disable anonymous access and use supported authentication controls. Pin the image version rather than using `latest`.
 
-## 14.2 Backend Packaging
+## 14.2 Embedded LanceDB
+
+Fresh installations may select embedded LanceDB instead of an external Weaviate endpoint. The host loads a verified, RID-specific LocalRAG native library built against a pinned official LanceDB Rust SDK. The embedded database uses a dedicated per-user path and no network listener. Installer settings are versioned and preserve the selected provider across repair and upgrade. Existing schema-v1 settings remain Weaviate, and an installation with indexed state cannot silently switch providers.
+
+Native artifacts must be built in CI, checksummed, license-inventoried, ABI-versioned, and package-tested. Runtime native-code download is prohibited. Reset and recovery reuse ADR-003 fencing and confirmation, with provider-specific ownership proof that preserves unrelated paths, tables, and collections.
+
+## 14.3 Backend Packaging
 
 Recommended artifacts:
 
@@ -1314,7 +1337,7 @@ deploy/
 ### Integration Tests
 
 - SQLite migrations.
-- Weaviate schema creation and upgrades.
+- Weaviate collection and LanceDB table/schema creation and upgrades through shared provider contract tests.
 - Batch upsert and stale-chunk deletion.
 - Local embedding adapter.
 - ASP.NET Core REST and MCP endpoints.
@@ -1354,7 +1377,7 @@ deploy/
 | Chunk quality varies by language | Plug-in chunkers, language parsers, evaluation corpus |
 | Embedding model changes invalidate vectors | Immutable embedding profiles and explicit re-index |
 | Large repositories saturate CPU or memory | Bounded queues, priorities, concurrency controls |
-| Weaviate schema evolves | Versioned collections, aliases, migration tooling |
+| Vector-store schema or native ABI evolves | Versioned Weaviate collections and LanceDB tables, provider fingerprints, ABI handshake, explicit migration/rebuild tooling |
 | MCP exposes excessive repository content | Source-scoped authorization, output budgets, path redaction |
 | MCP clients send malformed vectors | Dimension, numeric, size, and policy validation |
 | Local endpoint is accessed by another process | High-entropy token, loopback binding, OS credential storage |
@@ -1395,6 +1418,7 @@ deploy/
 - Additional MCP tools and resources.
 - Source-level authorization model.
 - Cross-platform service packaging.
+- Embedded LanceDB provider packaging and external-Weaviate compatibility.
 
 ## Phase 3: Advanced Repository Intelligence
 
@@ -1459,6 +1483,12 @@ deploy/
 **Decision:** [Standalone ADR-002](../02-ADR/ADR-002-durable-reconciliation-state-and-watcher-recovery.md) governs the SQLite generation watermarks, bounded cause coalescing, token-fenced leases, durable retry dispatch, per-source external-mutation gate, removal tombstone, compatibility status projection, and privacy-safe recovery diagnostics used by FEATURE-02.
 
 **Rationale:** Filesystem events are lossy hints. Durable desired/completed generations and one active plus one follow-up generation prove that events arriving during recovery are not lost, while lease and removal fencing prevent stale completion or source resurrection.
+
+### Phase 2 Decision Record: Pluggable Vector Store with Embedded LanceDB
+
+**Decision:** [Standalone ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md) keeps `IVectorStore` as the application seam, retains external local Weaviate, and adds in-process LanceDB through a versioned LocalRAG-owned native ABI over the official Rust SDK.
+
+**Rationale:** Developers need a no-service installation option without replacing Weaviate or moving database lifecycle into the extension. Provider-neutral configuration, health, reset ownership, native packaging, and parity tests prevent backend-specific behavior from leaking into REST/MCP semantics.
 
 ---
 

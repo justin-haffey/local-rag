@@ -10,7 +10,7 @@
 Related documents:
 
 - Design: [.swe/01-DESIGN/DESIGN.md](../01-DESIGN/DESIGN.md)
-- ADRs: [ADR-001: Language-Aware Structural Chunking](../02-ADR/ADR-001-language-aware-structural-chunking.md), [ADR-002: Durable Reconciliation State and Watcher Recovery](../02-ADR/ADR-002-durable-reconciliation-state-and-watcher-recovery.md), [ADR-003: Local Management and Destructive Reset](../02-ADR/ADR-003-local-management-and-destructive-reset.md), [ADR-004: Contextual Retrieval Ranking and Reranking](../02-ADR/ADR-004-contextual-retrieval-ranking-and-reranking.md), and [ADR-005: VS Code Explorer Source Controls](../02-ADR/ADR-005-vscode-explorer-source-controls.md) govern their owning features. The user explicitly authorized FEATURE-06's current search/context extension implementation without ADR-004; this narrow exception uses existing host contracts and does not change FEATURE-04's rejected status.
+- ADRs: [ADR-001: Language-Aware Structural Chunking](../02-ADR/ADR-001-language-aware-structural-chunking.md), [ADR-002: Durable Reconciliation State and Watcher Recovery](../02-ADR/ADR-002-durable-reconciliation-state-and-watcher-recovery.md), [ADR-003: Local Management and Destructive Reset](../02-ADR/ADR-003-local-management-and-destructive-reset.md), [ADR-004: Contextual Retrieval Ranking and Reranking](../02-ADR/ADR-004-contextual-retrieval-ranking-and-reranking.md), [ADR-005: VS Code Explorer Source Controls](../02-ADR/ADR-005-vscode-explorer-source-controls.md), and [ADR-006: Pluggable Vector Store with Embedded LanceDB](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md) govern their owning features. The user explicitly authorized FEATURE-06's current search/context extension implementation without ADR-004; this narrow exception uses existing host contracts and does not change FEATURE-04's rejected status.
 - Features: [.swe/04-FEATURE/](../04-FEATURE/)
 - Architecture: [DESIGN.md Sections 4–16](../01-DESIGN/DESIGN.md)
 
@@ -18,7 +18,7 @@ Related documents:
 
 ## Summary
 
-Phase 2 turns the working local Windows MVP into a higher-quality, recoverable retrieval product with structural chunks, resilient synchronization, context-aware ranking, client-to-source authorization, richer MCP and VS Code experiences, actionable diagnostics, and an approved cross-platform packaging path. The phase extends the existing shared application layer and preserves local-first, read-only-by-default, externally managed Weaviate boundaries.
+Phase 2 turns the working local Windows MVP into a higher-quality, recoverable retrieval product with structural chunks, resilient synchronization, context-aware ranking, client-to-source authorization, richer MCP and VS Code experiences, actionable diagnostics, an approved cross-platform packaging path, and a selectable vector-store provider. The phase extends the existing shared application layer and preserves local-first and read-only-by-default boundaries while supporting either external local Weaviate or in-process LanceDB.
 
 ### Phase objectives
 
@@ -27,12 +27,13 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 3. Deliver source-authorized contextual retrieval consistently through REST, MCP, and a VS Code search experience.
 4. Make indexing and search failures diagnosable through safe metrics, status, and dashboard views.
 5. Produce and smoke-test host packages for the approved Phase 2 operating-system and runtime-identifier matrix.
+6. Remove the mandatory database-service prerequisite by adding embedded LanceDB without breaking external local Weaviate installations.
 
 ### Non-goals
 
 - Compiler-grade or Tree-sitter dependency graphs, Git branch/commit filters, parent-child retrieval, and relationship indexing; these remain Phase 3.
 - Team-hosted or enterprise multi-tenant deployment, non-loopback binding, autonomous repository writes, and default MCP administrative tools.
-- New embedding providers, local answer synthesis, index export/import, encrypted backup, or Weaviate lifecycle management.
+- New embedding providers, local answer synthesis, index export/import, encrypted backup, remote LanceDB, or automatic cross-provider migration.
 - Replacing the existing DOCX/PDF extraction paths; Phase 2 chunking consumes their normalized output but does not broaden document extraction.
 
 ---
@@ -49,6 +50,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 - A VS Code search view with source/filter controls, result navigation, context actions, and safe error states.
 - Expanded metrics, diagnostics contracts, and a VS Code diagnostics dashboard.
 - Cross-platform host publishing, discovery, data-path conventions, service scripts, and package smoke tests for an approved RID matrix.
+- Provider-neutral host/installer configuration plus embedded LanceDB native packaging and external local Weaviate compatibility.
 
 ### Out of scope
 
@@ -60,9 +62,9 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 ### Constraints and invariants
 
 - REST, MCP, and VS Code remain adapters over shared application services; ranking and authorization cannot diverge by client.
-- Weaviate remains externally managed and uses application-supplied vectors; Phase 2 packaging must not install, start, stop, or configure it.
+- Weaviate remains externally managed and uses application-supplied vectors. LanceDB is owned and loaded in-process only when explicitly selected; no provider fallback or sidecar service is allowed.
 - Default bindings remain loopback-only, secrets remain outside commits, absolute source paths remain internal, and retrieved content is treated as untrusted data.
-- SQLite remains operational truth; Weaviate remains the searchable chunk/vector store.
+- SQLite remains operational truth; the selected Weaviate collection or LanceDB table remains rebuildable searchable chunk/vector state.
 - MCP stays read-only by default; restricted vector search is disabled unless policy and source authorization both permit it.
 - Structural chunk changes must preserve line ranges, deterministic identity semantics, profile provenance, and generic fallback.
 - The current `net10.0`, BGE Small English v1.5 384-dimensional profile, and `RagChunk_v1` collection remain unchanged unless an accepted ADR explicitly changes them.
@@ -126,6 +128,11 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
    - Boundaries: Plugin manifest/skills, management MCP and REST adapters, application management service, source/reconciliation fencing, SQLite reset, owned Weaviate collection reset, readiness, and bounded audit metrics.
    - Configuration/data: Disabled by default; use a distinct management token, expiring one-use confirmations, loopback-only ownership validation, and no source-file mutation.
    - Verification: POS-09-001 through EDGE-09-003 plus standard-MCP compatibility and destructive-boundary evidence.
+10. **Embedded LanceDB vector store**
+   - Change: Generalize the existing `IVectorStore` composition/configuration boundary and add in-process LanceDB through a versioned native ABI over the pinned official Rust SDK.
+   - Boundaries: Vector-store options/DI/health, new managed/native LanceDB adapter, management ownership/reset, installer settings v2, extension launch, native packaging, and provider contract/parity tests.
+   - Configuration/data: Exactly one provider; schema-v1 and upgrades preserve Weaviate, fresh installs may select LanceDB, and existing indexed state cannot silently switch providers.
+   - Verification: POS-10-001 through EDGE-10-005 plus native ABI, package, reset, live-provider, and judged-corpus parity evidence.
 
 ### Delivery sequence
 
@@ -137,6 +144,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 - [ ] Implement FEATURE-07 after indexing, search, and authorization events are stable.
 - [ ] Implement FEATURE-08 after runtime contracts and discovery schema are stable.
 - [x] Implement FEATURE-09 only after ADR-003 is accepted; preserve the standard read-only MCP surface and externally managed Weaviate process boundary.
+- [ ] Implement FEATURE-10 after ADR-006 acceptance; preserve Weaviate compatibility, ADR-003 reset safety, and provider-independent REST/MCP behavior.
 - [ ] Run the complete quality, security, live-dependency, packaging, and documentation release gate.
 
 ---
@@ -156,6 +164,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 | FEATURE-07 | Metrics and diagnostics dashboard   | Must     | [FEATURE-07](../04-FEATURE/FEATURE-07-METRICS-AND-DIAGNOSTICS-DASHBOARD.md)   | R2.7-*       | POS-07/NEG-07/EDGE-07 | Not started |
 | FEATURE-08 | Cross-platform host packaging       | Rejected | [FEATURE-08](../04-FEATURE/FEATURE-08-CROSS-PLATFORM-HOST-PACKAGING.md)       | R2.8-*       | POS-08/NEG-08/EDGE-08 | Not started |
 | FEATURE-09 | Local RAG management plugin and host API | Must | [FEATURE-09](../04-FEATURE/FEATURE-09-LOCAL-RAG-MANAGEMENT-PLUGIN.md) | R2.9-* | POS-09/NEG-09/EDGE-09 | Completed |
+| FEATURE-10 | Embedded LanceDB vector store | Must | [FEATURE-10](../04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md) | R2.10-* | POS-10/NEG-10/EDGE-10 | In progress; native release gate blocked |
 
 ### Feature blocks
 
@@ -599,6 +608,62 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 - [ ] Public contracts, configuration, migrations, and docs are updated.
 - [ ] Review evidence and remaining limitations are recorded.
 
+#### FEATURE-10 — Embedded LanceDB vector store
+
+**Purpose:** Offer an in-process, no-service vector-store option while retaining external local Weaviate.
+**Detailed plan:** [FEATURE-10](../04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md)
+
+**Scope**
+
+- In scope: Provider-neutral configuration/DI/health/management, Rust native LanceDB adapter, schema/index/search parity, installer settings v2, native packaging, and provider contract tests.
+- Out of scope: Automatic Weaviate-to-LanceDB migration, remote LanceDB, multiple active providers, and provider failover.
+- Dependencies: Accepted [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md), ADR-003 reset invariants, pinned native dependencies, and supported RID runners.
+
+**Requirements**
+
+| Requirement ID | Requirement | Priority | Source / rationale | Verification IDs |
+| -------------- | ----------- | -------- | ------------------ | ---------------- |
+| R2.10-provider_choice | Select exactly one external Weaviate or embedded LanceDB provider with no fallback. | Must | ADR-006 provider boundary. | POS-10-001, POS-10-002, NEG-10-003 |
+| R2.10-contract | Preserve `IVectorStore` indexing/search/filter/cancellation behavior and REST/MCP semantics across providers. | Must | One-core/multiple-adapters design. | POS-10-003, EDGE-10-005 |
+| R2.10-owned_reset | Verify provider-specific ownership before confirmed reset/recovery and preserve unrelated data. | Must | ADR-003 destructive boundary. | POS-10-004, NEG-10-002, EDGE-10-004 |
+| R2.10-supply_chain | Pin, audit, hash, license, ABI-check, and package native assets for every advertised RID. | Must | Native-code release boundary. | NEG-10-001, EDGE-10-002 |
+
+**User and system flows**
+
+1. **Embedded install** — Installer selects LanceDB, stages verified native assets, host opens the owned path in-process, and indexing/search use the existing application contracts.
+2. **External install** — Installer persists the local Weaviate endpoint and the current HTTP adapter remains active.
+3. **Upgrade/reset** — Repair preserves provider; schema-v1 stays Weaviate; confirmed reset applies only to selected-provider data with verified ownership.
+
+**Acceptance criteria**
+
+- [ ] Both provider choices pass install/launch/index/search/repair/upgrade/uninstall E2E on every advertised RID.
+- [ ] Shared contract and judged-corpus parity tests cover vector, lexical, hybrid, filters, limits, ordering, cancellation, and deletes.
+- [ ] Native ABI/corruption/lock/contention and owned-reset fault cases fail safely.
+- [ ] Existing Weaviate installations remain compatible and provider changes with indexed state are refused.
+
+**Implementation touchpoints**
+
+| Layer | Modules / files | Responsibility | Contract or migration impact |
+| ----- | --------------- | -------------- | ---------------------------- |
+| Domain / application | `Application/Contracts.cs`, management contracts | Stable vector contract and provider-neutral reset descriptor. | Additive management/provider metadata only. |
+| Adapter / host | `Program.cs`, configuration, health, new `Infrastructure/LanceDb/` | Provider selection, managed native adapter, lifecycle, schema, search. | Settings/provider fingerprint v2. |
+| Native / package | new Rust `cdylib`, build/installer scripts, extension settings/launch | In-process LanceDB, ABI, verified RID assets, provider discovery. | New locked native dependency and package matrix. |
+
+**Verification mapping**
+
+| Verification ID | Level | Scenario | Expected result | Test / command |
+| --------------- | ----- | -------- | --------------- | -------------- |
+| POS-10-001 | Installer/E2E | Fresh embedded install and live search. | Ready host with no database service. | Windows package smoke |
+| NEG-10-001 | Native/Packaging | Missing, corrupt, or ABI-incompatible asset. | Fail before mutation with repair guidance. | Mutated-package suite |
+| EDGE-10-001 | Process/Concurrency | Two hosts open one LanceDB path. | One owner; second fails safely. | Isolated process test |
+
+**Feature completion checklist**
+
+- [ ] Requirements are implemented and linked to tests.
+- [ ] Positive, negative, and edge scenarios pass.
+- [ ] Public contracts, configuration, native assets, installer schema, and docs are updated.
+- [ ] Provider parity, security, performance, package, and review evidence is recorded.
+
 ---
 
 ## Cross-cutting requirements
@@ -619,7 +684,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 
 - Runtime / platform: .NET SDK pinned by `global.json`; Node.js 22+; current Windows x64 baseline plus the approved Phase 2 RID runner matrix.
 - Data and reset strategy: Disposable SQLite databases, checked-in swe/config fixtures, retrieval-quality corpus with judgments, temporary source roots, and isolated Weaviate test collections.
-- External dependencies: Real ONNX model inference when `LOCALRAG_ONNX_TESTS=1`; real externally managed Weaviate when `WEAVIATE_TEST_ENDPOINT` is set; no mocked live-dependency release claim.
+- External dependencies: Real ONNX model inference when `LOCALRAG_ONNX_TESTS=1`; real external Weaviate for provider parity; real pinned in-process LanceDB native assets for embedded-provider release evidence; no mocked live-dependency release claim.
 - Required environment variables / secrets: `LOCALRAG_ONNX_TESTS`, `WEAVIATE_TEST_ENDPOINT`, `LocalRag__Authentication__Token`, and test-only client credentials generated during the test.
 
 ### Test commands
@@ -628,7 +693,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 - Unit tests: `dotnet test .\LocalRag.sln -c Release`
 - Integration tests: set `LOCALRAG_ONNX_TESTS=1` and `WEAVIATE_TEST_ENDPOINT=http://127.0.0.1:8080`, then run `dotnet test .\LocalRag.sln -c Release`
 - End-to-end tests: run the Phase 2 fixture-repository and overflow/restart suite added by FEATURE-02, FEATURE-03, FEATURE-04, and FEATURE-08.
-- Format / lint / static analysis: `dotnet format .\LocalRag.sln --verify-no-changes`; from `src/vscode-extension`, run `npm ci`, `npm run lint`, and `npm test`.
+- Format / lint / static analysis: `dotnet format .\LocalRag.sln --verify-no-changes`; from `src/vscode-extension`, run `npm ci`, `npm run lint`, and `npm test`; for the LanceDB native project run locked Rust tests, `cargo fmt --check`, and clippy with warnings denied.
 - Coverage or release smoke test: publish each approved RID, run host health/search smoke tests, package the VSIX, inspect package contents, and execute the platform installation matrix.
 
 ### Scenario matrix
@@ -643,6 +708,9 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 | POS-06-001  | User searches and opens a result from VS Code.               | UI/E2E           | Correct file/line navigation and provenance.             | Extension tests/smoke capture.   |
 | POS-07-001  | Dashboard diagnoses degraded/recovering source.              | API/UI           | Safe actionable state and metrics.                       | Endpoint/UI tests.               |
 | POS-08-001  | Install and launch every approved RID.                       | Packaging/E2E    | Native host and discovery work; Weaviate stays external. | Matrix artifacts.                |
+| POS-10-001  | Install with embedded LanceDB and perform live retrieval.     | Packaging/E2E    | Native host is ready without a database service.         | Installer/provider smoke.        |
+| NEG-10-002  | Reset an unowned LanceDB target.                              | Management       | Refused before SQLite or provider data deletion.         | Ownership fault test.            |
+| EDGE-10-001 | Two hosts open the same LanceDB path.                         | Concurrency      | Exactly one owner; second fails without mutation.        | Isolated process test.           |
 | NEG-04-001  | Client requests ungranted or removed source.                 | API/MCP/UI       | Denied or omitted without content/existence leak.        | Security tests.                  |
 | NEG-05-002  | Malformed/oversized MCP request.                             | MCP              | Rejected before vector/database work.                    | Boundary assertions.             |
 | NEG-07-002  | Content/token/path appears in diagnostics input.             | Integration      | Sensitive values do not appear in logs/metrics/UI.       | Redaction scan.                  |
@@ -656,10 +724,10 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 - [ ] The approved language corpus, retrieval evaluation thresholds, authorization migration, optional reranker policy, diagnostics retention, and RID/package matrix are recorded.
 - [ ] All feature requirements map to passing automated tests and review evidence.
 - [ ] Regression suite, extension suite, static analysis, and representative retrieval-quality evaluation are green.
-- [ ] Real ONNX inference and live Weaviate indexing/search/recovery tests pass explicitly rather than being skipped.
+- [ ] Real ONNX inference, live Weaviate, and real embedded LanceDB indexing/search/recovery/parity tests pass explicitly rather than being skipped.
 - [ ] Security, readiness, limits, migration/rollback, package contents, and cross-platform smoke evidence are recorded.
 - [ ] Known failures, deferred work, residual risks, and any performance exceptions are documented.
-- [ ] A reviewer explicitly accepts PLAN-02 and all eight feature plans before implementation is treated as authorized.
+- [ ] A reviewer explicitly accepts PLAN-02 and all registered feature plans before implementation is treated as authorized.
 
 ---
 
@@ -673,8 +741,9 @@ The phase is complete only when:
 4. The rich VS Code search and diagnostics views handle success, empty, degraded, denied, timeout, stale-file, and recovery states.
 5. Additional MCP tools/resources remain read-only, bounded, thin, contract-tested adapters with administrative operations disabled.
 6. Metrics and logs provide actionable indexing/search/recovery evidence without content, tokens, absolute roots, or unbounded labels.
-7. Every approved platform package installs/launches the standalone host, preserves the external Weaviate boundary, and passes upgrade/uninstall smoke tests.
-8. All mapped verification and release evidence passes, and explicit plan/feature review approval is recorded.
+7. Every approved platform package installs/launches the standalone host, preserves external Weaviate compatibility, packages embedded LanceDB safely, and passes provider/upgrade/uninstall smoke tests.
+8. Embedded LanceDB and external Weaviate pass the shared provider contract, ownership/reset, and retrieval-parity gates.
+9. All mapped verification and release evidence passes, and explicit plan/feature review approval is recorded.
 
 ---
 
@@ -685,7 +754,7 @@ The phase is complete only when:
 - Phase 1 behavior in the current repository is the compatibility baseline, even where the older PLAN-01 artifact is incomplete or stale.
 - The existing local ONNX embedding profile and Weaviate collection remain in place; structural chunking may require a controlled reindex but not an embedding-model change.
 - Source authorization is delivered for local clients first and must not enable non-loopback or shared hosting.
-- Cross-platform packaging covers the standalone host and extension integration; Weaviate and Docker remain operator-managed prerequisites.
+- Cross-platform packaging covers the standalone host, extension integration, and selected provider: Weaviate/Docker remain operator-managed when Weaviate is selected, while LanceDB native assets are installed and owned by LocalRAG when LanceDB is selected.
 
 ### Risks and mitigations
 
@@ -698,6 +767,7 @@ The phase is complete only when:
 | Dashboard creates content or high-cardinality leakage.            | Medium     | High     | Schema allowlist, hashed/bounded labels, redaction tests, bounded retention.                                        | Observability owner; operator diagnostics may be less granular.   |
 | Cross-platform native dependencies or paths fail after packaging. | High       | High     | Approve a finite RID matrix, test on matching runners, inspect contents, version discovery, retain repair guidance. | Release owner; untested distributions remain unsupported.         |
 | Missing standalone ADRs allow conflicting implementation choices. | High       | High     | Keep plan Draft and block Ready/implementation until required decisions are accepted.                               | Architecture owner; schedule risk remains.                        |
+| Rust/native LanceDB ABI or packaging defects terminate or corrupt the host. | Medium | Critical | Minimal versioned ABI, pinned dependencies, SafeHandle ownership, fuzz/fault tests, RID package validation, and fail-closed provider identity. | Runtime owner; native-code risk remains. |
 
 ### Open decisions
 
@@ -709,6 +779,7 @@ The phase is complete only when:
 | Approve client/grant schema and credential protection/bootstrap.      | Verifier records / OS credential references / other reviewed local mechanism.  | Security owner               | Before FEATURE-04 Ready          | Pending security ADR.                                                         |
 | Approve diversification and reranker policy.                          | Deterministic diversification only / optional approved local reranker.         | Retrieval owner              | Before FEATURE-03 Ready          | ADR-004 is Proposed; its FEATURE-04 authorization gate remains unresolved.   |
 | Select diagnostics format and retention.                              | In-memory snapshot / bounded SQLite events / standards-based metrics endpoint. | Operations owner             | Before FEATURE-07 Ready          | Pending observability decision.                                               |
+| Select vector-store provider and embedded integration.                 | External Weaviate / in-process LanceDB through official Rust SDK.               | Product and architecture owners | Before FEATURE-10 implementation | Accepted in [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md). |
 | Select supported RIDs and package formats.                            | Finite Windows/macOS/Linux matrix and portable/service/native formats.         | Release owner                | Before FEATURE-08 Ready          | Pending packaging ADR.                                                        |
 | Commit Phase 2 version and target date.                               | Semantic-version increment and release date after sizing.                      | Product owner                | Before plan acceptance           | Pending.                                                                      |
 

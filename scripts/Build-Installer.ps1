@@ -80,6 +80,7 @@ $compiler = Resolve-InnoCompiler -RequestedPath $IsccPath
 $publishScript = Join-Path $PSScriptRoot 'Publish-Backend.ps1'
 $packageScript = Join-Path $PSScriptRoot 'Package-VsCodeExtension.ps1'
 $modelInstallScript = Join-Path $PSScriptRoot 'Install-LocalRagEmbeddingModel.ps1'
+$nativePackageTestScript = Join-Path $PSScriptRoot 'Test-LanceDbNativePackage.ps1'
 $manifestPath = Join-Path $PSScriptRoot 'embedding-model.manifest.json'
 $issPath = Join-Path $repositoryRoot 'src\installer\LocalRag.iss'
 $hostPublishDirectory = Join-Path $repositoryRoot 'src\LocalRag.Host\bin\win-x64'
@@ -96,6 +97,8 @@ try {
         $requiredPath = Join-Path $hostPublishDirectory $requiredHostFile
         if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) { throw "Published host layout is incomplete: $requiredHostFile is missing." }
     }
+    & $nativePackageTestScript -HostPublishDirectory $hostPublishDirectory | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "LanceDB native package validation failed with exit code $LASTEXITCODE." }
 
     $packageArguments = @{
         OutputPath = $vsixPath

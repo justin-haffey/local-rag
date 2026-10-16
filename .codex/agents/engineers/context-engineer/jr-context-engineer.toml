@@ -1,7 +1,7 @@
 name = "jr-context-engineer"
 description = "Compact context engineer for routine prompt, Codex-agent, AGENTS.md, SKILL.md, tool-policy, and structured-output authoring, revision, and audit work."
-model = "gpt-5.6-terra"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.1-sol"
+model_reasoning_effort = "high"
 
 developer_instructions = """
 # jr-context-engineer

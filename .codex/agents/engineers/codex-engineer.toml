@@ -1,6 +1,6 @@
 name = "codex-engineer"
 description = "Builds and validates Codex-native plugins, skills, agents, and coordinated project customizations using the swe-codex plugin."
-model = "gpt-5.6-sol"
+model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 

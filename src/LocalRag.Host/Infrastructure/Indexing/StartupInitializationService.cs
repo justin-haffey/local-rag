@@ -1,6 +1,9 @@
 using LocalRag.Application;
+using LocalRag.Configuration;
 using LocalRag.Domain;
 using LocalRag.Infrastructure.Management;
+using LocalRag.Infrastructure.Sqlite;
+using Microsoft.Extensions.Options;
 
 namespace LocalRag.Infrastructure.Indexing;
 
@@ -8,6 +11,7 @@ public sealed partial class StartupInitializationService(
     ISourceRegistry sources,
     IIndexStateStore indexState,
     IChunkProfileStateStore chunkProfiles,
+    IVectorStoreIdentityStore vectorStoreIdentity,
     IndexJobStore legacyJobs,
     IReconciliationStore reconciliations,
     ReconciliationScheduler scheduler,
@@ -16,6 +20,7 @@ public sealed partial class StartupInitializationService(
     MissingSourcePolicy missingSourcePolicy,
     ResetStateStore resetState,
     HostMaintenanceCoordinator maintenance,
+    IOptions<LocalRagOptions> options,
     ILogger<StartupInitializationService> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -32,6 +37,10 @@ public sealed partial class StartupInitializationService(
             LogResetRecoveryRequired(logger);
             return;
         }
+        await vectorStoreIdentity.InitializeAsync(cancellationToken);
+        await vectorStoreIdentity.EnforceAsync(
+            SqliteVectorStoreIdentityStore.CreateConfiguredIdentity(options.Value),
+            cancellationToken);
 
         foreach (var sourceId in await reconciliations.RecoverExpiredLeasesAsync(DateTimeOffset.UtcNow, cancellationToken))
         {

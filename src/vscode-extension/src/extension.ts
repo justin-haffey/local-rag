@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { ChildProcess, spawn } from "node:child_process";
 import * as vscode from "vscode";
-import { resolveInstallerConfiguration } from "./installerSettings";
+import { providerEnvironment, resolveInstallerConfiguration, ResolvedInstallerConfiguration } from "./installerSettings";
 import { environmentMcpToken, isMissingSource, recoveryPresentation, rootPathHash, SourceState } from "./sourceState";
 import { boundedContextText, indexSelectedFolder, isDirectory, LatestRequest, realWorkspaceFilePath, refreshSelectedFolder, sourceForFolder, toggleSelectedFolder } from "./sourceControls";
 
@@ -454,7 +454,7 @@ async function ensureBackend(context: vscode.ExtensionContext, status: vscode.St
     const token = await getOrCreateToken(context);
     const client = new LocalRagClient(endpoint, token);
     if (!await client.isLive()) {
-        await launchBackend(context, installed.hostExecutable, endpoint, token, installed.weaviateEndpoint);
+        await launchBackend(context, installed, endpoint, token);
     }
     await waitForReady(client);
     status.text = "$(database) Local RAG";
@@ -462,8 +462,9 @@ async function ensureBackend(context: vscode.ExtensionContext, status: vscode.St
     return client;
 }
 
-async function launchBackend(context: vscode.ExtensionContext, executable: string, endpoint: string, token: string, weaviateEndpoint: string): Promise<void> {
+async function launchBackend(context: vscode.ExtensionContext, installed: ResolvedInstallerConfiguration, endpoint: string, token: string): Promise<void> {
     if (backend && !backend.killed) return;
+    const executable = installed.hostExecutable;
     try { await fs.access(executable); } catch {
         throw new Error(`Local RAG standalone host was not found at ${executable}. Repair or reinstall Local RAG.`);
     }
@@ -473,7 +474,7 @@ async function launchBackend(context: vscode.ExtensionContext, executable: strin
             ...process.env,
             ASPNETCORE_URLS: endpoint,
             LocalRag__Authentication__Token: token,
-            LocalRag__Weaviate__Endpoint: weaviateEndpoint
+            ...providerEnvironment(installed)
         }
     });
     backend.stderr?.on("data", data => console.error(`Local RAG backend: ${data}`));
@@ -501,7 +502,7 @@ async function waitForReady(client: LocalRagClient): Promise<void> {
         if (await client.isReady()) return;
         await new Promise(resolve => setTimeout(resolve, 500));
     }
-    throw new Error("The Local RAG backend did not become ready. Confirm Weaviate is running at the configured endpoint, the RagChunk_v1 schema is compatible, and run scripts/Install-LocalRagEmbeddingModel.ps1 to install verified ONNX assets.");
+    throw new Error("The Local RAG backend did not become ready. Check the selected vector-store provider diagnostics, verify the installed native assets or external Weaviate endpoint as applicable, and confirm the verified ONNX model assets are installed.");
 }
 
 async function resolveFolder(uri?: vscode.Uri): Promise<vscode.Uri | undefined> {

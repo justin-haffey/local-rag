@@ -1,0 +1,1 @@
+Feature ten embedded LanceDB sentinel verifies local indexing and hybrid retrieval without an external database service.
