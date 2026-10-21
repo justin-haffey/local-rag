@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -80,14 +81,16 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
     private readonly ErrorMessage _errorMessage;
     private readonly ErrorLength _errorMessageLength;
     private readonly ErrorRelease _errorRelease;
-    private bool _disposed;
+    private volatile bool _disposed;
+    private static readonly object LibraryGate = new();
+    private static readonly Dictionary<string, (IntPtr Handle, string Hash)> ProcessLibraries = new(StringComparer.OrdinalIgnoreCase);
 
     public LanceDbNativeApi(string manifestPath)
     {
         var libraryPath = LanceDbNativeManifest.ValidateAndResolve(manifestPath);
         try
         {
-            _library = NativeLibrary.Load(libraryPath);
+            _library = LoadProcessLibrary(libraryPath);
             _negotiate = Load<AbiNegotiate>("lrag_abi_negotiate");
             _open = Load<DbOpen>("lrag_db_open");
             _close = Load<DbClose>("lrag_db_close");
@@ -115,10 +118,9 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
                 throw new LanceDbConfigurationException("The embedded LanceDB library selected an incompatible ABI.");
             }
         }
-        catch
+        catch (Exception exception) when (exception is BadImageFormatException or DllNotFoundException or EntryPointNotFoundException)
         {
-            if (_library != IntPtr.Zero) NativeLibrary.Free(_library);
-            throw;
+            throw new LanceDbConfigurationException("The embedded LanceDB native package could not be loaded. Repair the Local RAG installation.");
         }
     }
 
@@ -172,6 +174,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
         LanceDbSearchWireRequest request,
         CancellationToken cancellationToken)
     {
+        ThrowIfDisposed();
         var query = Encoding.UTF8.GetBytes(request.Query);
         var language = request.Language is null ? [] : Encoding.UTF8.GetBytes(request.Language);
         var pathPrefix = request.PathPrefix is null ? [] : Encoding.UTF8.GetBytes(request.PathPrefix);
@@ -202,22 +205,22 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
                 Mode = request.Mode
             };
             IntPtr nativeBuffer = IntPtr.Zero;
-            InvokeCancelable(
-                database,
-                (handle, cancel) =>
-                {
-                    var status = _search(handle, in wire, cancel, out nativeBuffer, out var error);
-                    return new NativeCallResult(status, error);
-                },
-                cancellationToken);
-            if (nativeBuffer == IntPtr.Zero)
-            {
-                throw new LanceDbNativeException(
-                    (int)LanceDbStatus.NativeFailure,
-                    "The embedded LanceDB search returned no result buffer.");
-            }
             try
             {
+                InvokeCancelable(
+                    database,
+                    (handle, cancel) =>
+                    {
+                        var status = _search(handle, in wire, cancel, out nativeBuffer, out var error);
+                        return new NativeCallResult(status, error);
+                    },
+                    cancellationToken);
+                if (nativeBuffer == IntPtr.Zero)
+                {
+                    throw new LanceDbNativeException(
+                        (int)LanceDbStatus.NativeFailure,
+                        "The embedded LanceDB search returned no result buffer.");
+                }
                 var length = checked((int)_bufferLength(nativeBuffer));
                 if (length is < 0 or > MaxIpcBytes)
                 {
@@ -239,7 +242,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
             }
             finally
             {
-                _bufferRelease(nativeBuffer);
+                if (nativeBuffer != IntPtr.Zero) _bufferRelease(nativeBuffer);
             }
         }
     }
@@ -249,6 +252,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
         string ownershipId,
         CancellationToken cancellationToken)
     {
+        ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         var bytes = Encoding.UTF8.GetBytes(ownershipId);
         fixed (byte* pointer = bytes)
@@ -295,12 +299,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
             },
             cancellationToken);
 
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        NativeLibrary.Free(_library);
-    }
+    public void Dispose() => _disposed = true;
 
     private bool Close(IntPtr database)
     {
@@ -340,6 +339,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
         Func<IntPtr, IntPtr, NativeCallResult> operation,
         CancellationToken cancellationToken)
     {
+        ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         Check(_cancelNew(out var cancel, out var cancelError), cancelError, cancellationToken);
         try
@@ -423,6 +423,29 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
+    // Lance/DataFusion can create process-wide worker pools. Closing every
+    // database does not stop those workers; unloading their code caused an
+    // observed access violation after successful operations. Cache one module
+    // reference per validated package path until OS process teardown. Database
+    // handles, runtimes, buffers and exclusive writer locks still close normally.
+    private static IntPtr LoadProcessLibrary(string path)
+    {
+        path = Path.GetFullPath(path);
+        lock (LibraryGate)
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+            if (!ProcessLibraries.TryGetValue(path, out var library))
+            {
+                library = (NativeLibrary.Load(path), hash);
+                ProcessLibraries.Add(path, library);
+            }
+            else if (!string.Equals(library.Hash, hash, StringComparison.Ordinal))
+            {
+                throw new LanceDbConfigurationException("The embedded LanceDB package changed after loading. Restart Local RAG to use the repaired package.");
+            }
+            return library.Handle;
+        }
+    }
     private readonly record struct CancelCallbackState(LanceDbNativeApi Api, IntPtr Cancel);
     private readonly record struct NativeCallResult(uint Status, IntPtr Error);
 

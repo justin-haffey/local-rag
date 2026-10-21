@@ -38,14 +38,17 @@ This project keeps its checked-in skill assets under `.codex/skills/` so skills,
 - `new-agent`: Create project-scoped Codex agents and register them in this repository.
 - `new-skill`: Create project-local Codex skills under `.codex/skills/`.
 - `orchestrate`: Plan and execute multi-step work with scoped subagents, explicit workflows, and validation.
-- `analyze`: Route a document-analysis request to the smallest sufficient set of specialist methods.
+
+The checked-in `codex/` directory contains the `new-agent` and `new-skill` authoring skills. `orchestrate/` contains the orchestration skill. There is no project-local `analyze` skill or checked-in `_templates/skill-template/` directory.
+
+Some agent definitions refer to skills supplied by the separately installed `swe-codex` plugin. That plugin is an external dependency and is not included under this repository's `plugins/` directory; install it through the user's Codex plugin setup before invoking those skills.
 
 
 ## Creating Skills
 
 - Use the built-in `$skill-creator` when you want Codex to interview you and draft a skill.
 - Use the project-local `new-skill` skill or `/new-skill <skill-name>` when you want this repository to scaffold a project-local skill folder and template files.
-- Copy from `.codex/skills/_templates/skill-template/` if you want to scaffold manually.
+- For a manual scaffold, use the canonical front matter example below and follow the `new-skill` skill instructions; this repository does not currently include a local skill template directory.
 
 ## Example Front Matter
 

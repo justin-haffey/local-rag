@@ -6,7 +6,7 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use arrow::array::{
-    Array, Float64Array, Int32Array, RecordBatch, RecordBatchIterator, StringArray,
+    Array, Float32Array, Float64Array, Int32Array, RecordBatch, RecordBatchIterator, StringArray,
 };
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
 use arrow::ipc::reader::StreamReader;
@@ -553,24 +553,43 @@ fn merge_candidates(
     batches: &[RecordBatch],
     vector: bool,
 ) -> NativeResult<()> {
-    let mut rank = 0usize;
+    let mut ordered = Vec::new();
     for batch in batches {
+        let scores = batch
+            .column_by_name(if vector { "_distance" } else { "_score" })
+            .and_then(|column| column.as_any().downcast_ref::<Float32Array>())
+            .ok_or_else(|| NativeError::failure("The search ranking column was invalid."))?;
         for row in 0..batch.num_rows() {
-            rank += 1;
             let value = candidate(batch, row)?;
-            let entry = target
-                .entry(value.chunk_id.clone())
-                .or_insert(RankedCandidate {
-                    value,
-                    vector_rank: None,
-                    lexical_rank: None,
-                    score: 0.0,
-                });
-            if vector {
-                entry.vector_rank = Some(rank);
-            } else {
-                entry.lexical_rank = Some(rank);
-            }
+            ordered.push((value, scores.value(row)));
+        }
+    }
+    // Provider iteration order is not a tie-break contract. Assign equal raw
+    // scores equal ranks and let the final chunk-ID ordering resolve ties.
+    ordered.sort_by(|left, right| {
+        let order = left.1.total_cmp(&right.1);
+        (if vector { order } else { order.reverse() })
+            .then_with(|| left.0.chunk_id.cmp(&right.0.chunk_id))
+    });
+    let mut previous_score = None;
+    let mut rank = 0;
+    for (index, (value, score)) in ordered.into_iter().enumerate() {
+        if previous_score != Some(score) {
+            rank = index + 1;
+            previous_score = Some(score);
+        }
+        let entry = target
+            .entry(value.chunk_id.clone())
+            .or_insert(RankedCandidate {
+                value,
+                vector_rank: None,
+                lexical_rank: None,
+                score: 0.0,
+            });
+        if vector {
+            entry.vector_rank = Some(rank);
+        } else {
+            entry.lexical_rank = Some(rank);
         }
     }
     Ok(())
@@ -588,7 +607,7 @@ async fn search_candidates(
     let candidate_limit = (limit * 4).clamp(limit, 200);
     let mut candidates = HashMap::new();
 
-    if mode != 1 {
+    if mode == 2 || (mode == 0 && alpha > 0.0) {
         let base = if filter.is_empty() {
             table.query()
         } else {
@@ -606,7 +625,7 @@ async fn search_candidates(
         merge_candidates(&mut candidates, &batches, true)?;
     }
 
-    if mode != 2 && !query.trim().is_empty() {
+    if (mode == 1 || (mode == 0 && alpha < 1.0)) && !query.trim().is_empty() {
         ensure_fts(table).await?;
         let base = if filter.is_empty() {
             table.query()

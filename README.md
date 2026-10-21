@@ -8,9 +8,9 @@ Local-First Agentic RAG for Developers
 
 This project is a local-first Retrieval-Augmented Generation platform designed for developers who want their coding assistants and autonomous agents to understand real repositories without surrendering source code to a cloud service. Developers can register folders directly from Visual Studio Code, where the system continuously discovers, parses, chunks, embeds, and indexes source files, documentation, configuration, and project metadata. The platform is built on C#/.NET, ASP.NET Core, SQLite, a selectable LanceDB or Weaviate vector store, and local embedding models.
 
-The core architecture is intentionally agent-ready: a hosted C# Model Context Protocol (MCP) server exposes structured, read-only tools for source discovery, hybrid search, chunk retrieval, similarity search, context expansion, and index health. AI coding assistants and external agent hosts can retrieve precise, source-scoped context with file paths, symbols, line ranges, scores, hashes, and neighboring chunks—without receiving direct access to the file system or vector database. REST, MCP, VS Code, CLI, and automation clients all share the same application services, ensuring consistent ranking, authorization, filtering, and response contracts across every integration surface.
+The hosted C# Model Context Protocol (MCP) server exposes read-only retrieval tools for search, chunk retrieval, source listing, and source status. REST and MCP share source selection, search modes, language/path filters, limits and hybrid weighting. The VS Code extension and `/manage` website provide catalog metadata, persistent pause/resume, and search. The normal local bearer token does not provide separate authorization grants between clients, and the REST API also includes source-management operations.
 
-Engineers can extend the platform through pluggable parsers, language-aware chunkers, embedding providers, vector stores, retrieval policies, and deployment modes. Resilient file watchers, reconciliation scans, deterministic chunk identities, bounded processing queues, embedding caches, incremental updates, and recoverable indexing jobs make the system suitable for serious development workflows—not just demos. With loopback-only defaults, explicit remote opt-in, source-level authorization, secret filtering, path redaction, and read-only MCP capabilities, the project provides a secure and production-minded starting point for building developer tools, coding copilots, repository intelligence systems, and multi-agent engineering workflows.
+The Windows host supports local BGE ONNX embeddings and selects one vector store: embedded LanceDB or external Weaviate. Durable reconciliation, bounded processing, file-policy exclusions, path redaction, and local authentication support workstation use. Search defaults to registered sources when source IDs are omitted; clients do not have independent source grants. See the current status report for implementation and verification boundaries.
 
 ## Installation
 
@@ -42,7 +42,15 @@ Structural chunking is enabled by default for C#, TypeScript/JavaScript, Python,
 
 Changing adapter enablement, token settings, embedding/tokenizer identity, or a chunker version changes the canonical chunk-profile fingerprint. The next reconciliation performs a forced full-source reindex and keeps that source out of search and chunk retrieval until all new chunks and stale-vector deletions succeed. Restart and retry resume the durable transition; failure leaves the source degraded and query-invisible. To roll back to generic chunking, set `LocalRag__Chunking__EnabledAdapters` to an empty array in local configuration, restart the host, and reindex the source. Restore the approved adapter list to roll forward again.
 
-The backend requires `LocalRag__Authentication__Token`; the extension creates and retains this in VS Code Secret Storage. Start manually only when supplying a token explicitly.
+The backend requires `LocalRag__Authentication__Token`. The shared Windows launcher and extension use `LOCALRAG_MCP_TOKEN` when supplied, otherwise a per-user `client-token` file under the selected Local RAG data directory. Keep that file private. The launcher establishes a short-lived browser session using a one-use ticket; it never puts the long-lived bearer token in the URL. Manual host startup still requires an explicit token.
+
+### Manager and explicit project configuration
+
+The Windows launcher `Start-LocalRag.ps1` starts or reuses the installed host and opens `/manage`; VS Code also contributes **Open Local RAG Manager**. Closing an editor window leaves the shared host running. Use Task Manager to stop `LocalRag.Host` when needed. The project owner accepted candidate 3's implementation and evidence on 2026-10-17 and authorized continued development; this did not grant distribution consent. Candidate 5 is the latest completed local installer/VSIX package. Its exact-payload isolated installer campaign passed 10/10 scenarios and all 209 build inputs were independently verified; see the [Candidate 5 report](reports/10-17-2026/evidence/P1-CANDIDATE5.md). Candidate 3/4 remain immutable historical packages with the subsequently discovered active-write defect; Candidate 5 contains the corrected journal and path diagnostics. At the Candidate 5 verification boundary an unattributed Docker backend was running while the owned Weaviate test container remained exited, so this does not establish Docker-off acceptance. The existing acceptance authorizes continued development; no repeat approval or signing gate is added. Normal-profile installed-launcher and paired desktop checks, R2.10 hosted CI execution, the four blocked Weaviate journal cases, and the final technical release decision remain open. A disposable profile or VM is a test-isolation method, not a new clean-OS or multi-machine product requirement. Microsoft redistribution entitlement remains unconfirmed for external distribution; it does not block local development.
+
+One registered folder is one knowledge base. Give it a name, description and local/global intent. Local scope associates it with an explicitly chosen project; neither scope is an access-control boundary. Metadata edits retain the source ID and do not re-embed content. Pause preserves the index but excludes it from search across restarts. Resume reconciles changes before restoring search visibility. Removal is a separate confirmed operation and preserves original files.
+
+Use the manager or editor to author one explicitly chosen `.localrag.json`. It stores the solution name/description, catalog instance ID and exact selected source IDs. The source folder may be outside that project. Invalid, missing, empty, wrong-instance or stale-source configurations never broaden config-aware searches. Legacy API calls that omit source IDs retain broad search; explicit empty IDs do not. Lexical queries do not require query embeddings, although indexing and vector/hybrid queries still require the model. See the [schema, examples and agent instructions](docs/project-configuration/README.md).
 
 ### Automatic reconciliation and recovery
 
@@ -65,6 +73,8 @@ Authenticated REST source responses and the `rag_list_sources` / `rag_get_source
 
 For a degraded source, first verify that its registered folder, selected vector store, and local model assets are available. For LanceDB, check that the configured path is writable, the packaged native manifest/DLL are intact, and another host does not own the path. Then select the Local RAG status item in VS Code and choose **Queue recovery**, or call `POST /api/v1/sources/{sourceId}/reindex`. Do not edit SQLite recovery tables or delete vector data manually.
 
+Current host sources durably journal vector IDs before provider mutations and recover interrupted file writes before reconciliation completes. This does not discover orphan vectors left by older, unjournaled host versions. For that historical case, preserve metadata, remove and re-register the folder, wait for Ready, and update explicit project memberships for the new source ID; original source files remain intact. See the [active-write recovery limits](reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md).
+
 The authenticated `/metrics` endpoint reports bounded request causes, watcher overflows, runs/outcomes/retries, recovered leases, durations, result counts, and current dirty/degraded gauges without source-, path-, content-, error-, or lease-labelled dimensions.
 
 The `local-rag-skills` Codex plugin bundles the backend's Streamable HTTP MCP endpoint as `local_rag`. To let Codex and the extension share its bearer token without committing a secret, generate a high-entropy user environment variable once, then restart VS Code:
@@ -81,7 +91,7 @@ $token = [Convert]::ToBase64String($tokenBytes)
 [Environment]::SetEnvironmentVariable('LOCALRAG_MCP_TOKEN', $token, 'User')
 ```
 
-When `LOCALRAG_MCP_TOKEN` is available, the extension uses it to launch the backend and the plugin-provided MCP client uses it for bearer authentication. Otherwise, the extension continues to use VS Code Secret Storage, but the plugin-provided MCP client cannot authenticate automatically.
+When `LOCALRAG_MCP_TOKEN` is available, the extension uses it to launch the backend and the plugin-provided MCP client uses it for bearer authentication. Otherwise, the extension uses the shared per-user token file; configure the MCP client explicitly with the matching credential. Do not put credentials in `.localrag.json` or commit them.
 
 The separate `local-rag-mgmt` plugin provides explicitly invoked `rag-index`, `rag-remove-index`, and `rag-reset` skills through `/management/mcp`. Management is disabled by default. To enable it, configure `LocalRag__Management__Enabled=true` and set a high-entropy `LocalRag__Management__Token` that is different from the standard token; expose the same value to the plugin as `LOCALRAG_MANAGEMENT_TOKEN`.
 
@@ -118,21 +128,21 @@ The extension manages only the packaged backend process. It does not manage Weav
 
 * **VS Code Integration.** `Right-click → Local RAG` provides **Index Folder**, **Toggle Indexing**, **Refresh Index**, and **Source Status** for the selected folder. Toggle removal requires confirmation and never targets another folder.
 * **In-Editor Search.** Open **Local RAG Search** in the Explorer, run **Local RAG: Search**, choose sources plus Hybrid/Lexical/Vector mode and optional language/path filters, then open a result at its line or copy bounded context with provenance. Navigation stays within the matching real workspace path.
-* **Multiple Client Surfaces.** Access retrieval and indexing capabilities through VS Code, REST APIs, MCP-compatible agents, command-line tools, and automation clients.
-* **Shared Retrieval Core.** Every integration uses the same application services, authorization policies, filters, ranking pipeline, and response contracts.
+* **Client Surfaces.** Use the VS Code extension, REST API, or MCP retrieval endpoint. The repository does not include a standalone CLI product.
+* **Shared Retrieval Services.** REST and MCP expose matching source IDs, modes, language/path filters, limits and hybrid weighting through shared application services.
 
 ### Search
 
 * **Semantic, Lexical, and Hybrid Search.** Combine vector similarity with BM25 keyword matching to locate concepts, symbols, configuration values, error codes, and implementation details.
 * **Code-Aware Chunking.** Language-aware parsers preserve classes, methods, functions, interfaces, documentation sections, configuration blocks, symbols, and line ranges as meaningful retrieval units.
-* **Context Expansion.** Retrieve neighboring chunks around a result to give agents the surrounding implementation context they need.
+* **Bounded Context Copy.** The VS Code extension can copy bounded context around a result. A general MCP context-expansion tool is not currently exposed.
 
 ### Agents
 
-* **Codex Plugin.** Wraps MCP tools exposing basic search and advanced repo mapping functionality through codex skills.
-* **Agent-Ready MCP Server.** A hosted C# Model Context Protocol server exposes structured, read-only tools for repository search, chunk retrieval, similarity discovery, context expansion, and index inspection.
+* **Codex Plugins.** The separately installed `local-rag-skills` plugin connects to the retrieval endpoint; management is provided by a separate plugin. These plugins are not vendored in this repository.
+* **Agent-Ready MCP Server.** The retrieval endpoint exposes search, chunk retrieval, source listing, and source status. Management MCP is a separate authenticated surface.
 * **Structured Results.** Agents receive source-scoped results with file paths, symbols, line ranges, relevance scores, content hashes, and indexing metadata.
-* **Read-Only by Default.** MCP clients can search and inspect indexed content without receiving unrestricted file-system, database, or repository write access.
+* **Retrieval Surface.** The retrieval MCP endpoint exposes read-only tools. The normal bearer token can also access mutating REST source routes, so it is not an independent read-only credential.
 
 ### Indexing
 
@@ -140,20 +150,18 @@ The extension manages only the packaged backend process. It does not manage Weav
 * **Microsoft Word Indexing.** Modern `.docx` files are extracted locally from bounded Open XML parts, including body text, tables, headers, footers, notes, and comments, without executing macros or following external relationships.
 * **PDF Indexing.** Native `.pdf` text is extracted locally in page reading order, while scanned pages use bundled English Tesseract OCR. Page, extracted-text, OCR-page, DPI, and rendered-pixel limits bound processing.
 * **Efficient Reprocessing.** Unchanged files and chunks are not re-embedded unnecessarily, reducing indexing time and compute usage.
-* **Repository Scale.** Bounded processing queues, batch operations, retry policies, and recoverable jobs support large repositories and multi-gigabyte monorepos.
-* **Language Aware Structural Chunking.** Produces higher-quality searchable chunks that preserve meaningful swe/configuration boundaries and provenance, while remaining deterministic, bounded, and safe when parsing is unsupported or fails.  Extensible, but already supports most major programming languages and common file formats.
+* **Bounded Processing.** Bounded queues, retries, and recoverable reconciliation support incremental indexing; no multi-gigabyte scale claim has been verified.
+* **Language Aware Structural Chunking.** Structural adapters currently cover C#, TypeScript/JavaScript, Python, Markdown, JSON, YAML, XML, and TOML, with a generic fallback.
 
 ### Models
 
-* **Local Embeddings.** Uses local ONNX models or local model servers such as Ollama and LM Studio to keep source content on the developer workstation.
-* **Pluggable Providers.** Support Weaviate vectorizers and explicitly configured remote embedding services when local execution is not required.
-* **Versioned Profiles.** Embedding models, vector dimensions, normalization settings, and distance metrics are tracked through immutable embedding profiles.
+* **Local Embeddings.** Uses the local BGE Small English v1.5 ONNX model. Ollama, LM Studio, Weaviate vectorizers, and remote embedding adapters are not implemented.
+* **Versioned Profiles.** The host tracks its embedding and chunking profile so incompatible changes trigger a controlled reindex.
 
 ### Security
 
 * **Local-First by Design.** Source code, embeddings, metadata, and search results remain local unless a remote provider or shared deployment is explicitly configured.
-* **Source-Level Authorization.** Search requests are restricted to the folders and repositories each client is permitted to access.
-* **Content Protection.** Secret filtering, path redaction, request limits, loopback-only defaults, and narrowly scoped tools reduce accidental exposure.
+* **Current Access Model.** Local authentication and loopback hosting protect the workstation service boundary. There is no per-client source-grant system; file exclusions and path redaction are limited controls, not comprehensive secret scanning.
 
 ### Reliability
 
@@ -163,6 +171,23 @@ The extension manages only the packaged backend process. It does not manage Weav
 
 ### Extensibility
 
-* **Modular Architecture.** Add file types, parsers, chunking strategies, embedding models, vector stores, rerankers, and retrieval policies through well-defined interfaces.
-* **One Core, Multiple Adapters.** REST, MCP, VS Code, CLI, and automation clients remain thin adapters over the same application layer.
-* **Flexible Deployment.** Run the backend as a VS Code-managed process, local service, container, or controlled shared environment.
+* **Modular Architecture.** Host interfaces support the implemented Weaviate and LanceDB vector stores and structural chunkers; additional providers are future work.
+* **One Core, Multiple Adapters.** REST, MCP, and VS Code use the same host services for their supported operations.
+* **Windows Deployment.** The host is packaged as a Windows x64 application. The repository has no full-backend container package; only the external Weaviate option has a container definition.
+
+## Repository map
+
+| Path | Responsibility | Checks to consult |
+| --- | --- | --- |
+| `src/LocalRag.Host/` | ASP.NET Core host, REST/MCP endpoints, application and persistence services | `dotnet test .\LocalRag.sln -c Release` |
+| `src/LocalRag.LanceDb.Native/` | Rust LanceDB native library, ABI header, lockfile and native README | `scripts/README.md`; locked Cargo build/tests and package checks |
+| `src/vscode-extension/` | VS Code extension source, tests and package metadata | `npm ci`, `npm test`, `npm run lint` from this directory |
+| `src/installer/` | Inno Setup installer definition | `scripts/Test-InstallerScript.Tests.ps1` and installer build prerequisites |
+| `src/weaviate/` | Optional external Weaviate Compose configuration | Weaviate-specific setup in `scripts/README.md` |
+| `src/tests/` | Host and integration tests, including document and structural fixtures | `dotnet test .\LocalRag.sln -c Release` |
+| `scripts/` | Build, packaging, native, installer, and model provisioning scripts | Individual prerequisites and commands in [`scripts/README.md`](scripts/README.md) |
+| `plugins/` | Repository-local plugin assets, when present | Separately installed `swe-codex` / `local-rag-skills` plugins are external dependencies |
+| `.swe/` | Design, architecture decisions, plans, and feature records | Read linked upstream artifacts before implementation |
+| `reports/` | Dated analysis and execution evidence | Treat reports as dated evidence with explicit scope and limitations |
+
+`LocalRag.sln` includes the managed host and tests; it does not build/test the Rust library, VS Code extension, installer, or Weaviate container. Follow the component-specific commands above.

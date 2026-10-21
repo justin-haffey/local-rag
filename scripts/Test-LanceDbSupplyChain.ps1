@@ -18,12 +18,16 @@ try {
     # pprof/flamegraph -> inferno. Prove they are absent from the shipped target
     # before applying the narrow lockfile-scanner exceptions below.
     $ErrorActionPreference = 'Continue'
-    $quickXmlGraph = @(& $CargoPath tree --locked --target $target -i 'quick-xml@0.26.0' 2>&1)
+    $windowsGraph = @(& $CargoPath tree --locked --target $target --prefix none --format '{p}' 2>&1)
     $treeExitCode = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($treeExitCode -ne 0) { throw 'The Windows x64 Cargo dependency graph could not be resolved.' }
-    if ($quickXmlGraph -match 'quick-xml v0\.26\.0') {
-        throw 'Vulnerable quick-xml 0.26.0 unexpectedly entered the Windows x64 dependency graph.'
+    foreach ($line in $windowsGraph) {
+        if ([string]$line -match '^quick-xml v(\d+\.\d+\.\d+)') {
+            if ([version]$Matches[1] -lt [version]'0.41.0') {
+                throw "Vulnerable quick-xml $($Matches[1]) unexpectedly entered the Windows x64 dependency graph."
+            }
+        }
     }
 
     $ErrorActionPreference = 'Continue'

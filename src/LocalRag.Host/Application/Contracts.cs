@@ -25,6 +25,16 @@ public interface IIndexStateStore
     Task<IReadOnlyList<ChunkRecord>> GetChunksForSourceAsync(string sourceId, CancellationToken cancellationToken);
 }
 
+/// <summary>Durably records attempted vector mutations; committed IDs are preserved and obsolete IDs remain pending until deletion succeeds.</summary>
+public interface IVectorWriteIntentStore
+{
+    Task StageVectorWritesAsync(string sourceId, string fileId, IReadOnlyList<string> chunkIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PendingVectorWrite>> GetPendingVectorWritesAsync(string sourceId, CancellationToken cancellationToken);
+    Task ClearPendingVectorWritesAsync(string sourceId, IReadOnlyList<string> chunkIds, CancellationToken cancellationToken);
+}
+
+public sealed record PendingVectorWrite(string SourceId, string FileId, string ChunkId);
+
 /// <summary>Persists and validates the vector-store identity associated with indexed chunk state.</summary>
 public interface IVectorStoreIdentityStore
 {

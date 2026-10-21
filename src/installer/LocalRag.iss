@@ -13,14 +13,27 @@
 #ifndef InstallerOutput
   #define InstallerOutput "."
 #endif
+#ifdef LocalRagTestRoot
+  // Only the isolated installer execution harness defines this. The normal
+  // distributable keeps its existing identity and per-user paths.
+  #define LocalRagDataRoot LocalRagTestRoot + "\data"
+  #define LocalRagAppIdentity "{{E7988E5F-3E15-45DD-A90E-7C6513893D79}"
+  #define LocalRagAppDirectory LocalRagTestRoot + "\app"
+  #define LocalRagGroup "Local RAG Isolated Test"
+#else
+  #define LocalRagDataRoot "{localappdata}\LocalRag"
+  #define LocalRagAppIdentity "{{BC34EB80-D1CA-483A-BF52-CC6D421A67A6}"
+  #define LocalRagAppDirectory "{localappdata}\Programs\LocalRag"
+  #define LocalRagGroup "Local RAG"
+#endif
 
 [Setup]
-AppId={{BC34EB80-D1CA-483A-BF52-CC6D421A67A6}
+AppId={#LocalRagAppIdentity}
 AppName=Local RAG
 AppVersion={#AppVersion}
-AppPublisher=Starlinx LLC
-DefaultDirName={localappdata}\Programs\LocalRag
-DefaultGroupName=Local RAG
+AppPublisher=Ghostworx LLC
+DefaultDirName={#LocalRagAppDirectory}
+DefaultGroupName={#LocalRagGroup}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -43,11 +56,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#HostSource}\*"; DestDir: "{app}\Host\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#VsixSource}"; DestDir: "{tmp}"; DestName: "local-rag-{#AppVersion}.vsix"; Flags: deleteafterinstall
-Source: "{#ModelSource}\model.onnx"; DestDir: "{localappdata}\LocalRag\models\bge-small-en-v1.5"; Flags: ignoreversion uninsneveruninstall
-Source: "{#ModelSource}\vocab.txt"; DestDir: "{localappdata}\LocalRag\models\bge-small-en-v1.5"; Flags: ignoreversion uninsneveruninstall
+Source: "..\..\scripts\Install-VsCodeExtension.ps1"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "{#ModelSource}\model.onnx"; DestDir: "{#LocalRagDataRoot}\models\bge-small-en-v1.5"; Flags: ignoreversion uninsneveruninstall
+Source: "{#ModelSource}\vocab.txt"; DestDir: "{#LocalRagDataRoot}\models\bge-small-en-v1.5"; Flags: ignoreversion uninsneveruninstall
+
+[Icons]
+Name: "{group}\Local RAG Manager"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\Host\{#AppVersion}\Start-LocalRag.ps1"" -DataDirectory ""{#LocalRagDataRoot}"""; WorkingDir: "{app}\Host\{#AppVersion}"
 
 [UninstallDelete]
-Type: files; Name: "{localappdata}\LocalRag\installation.json"
+Type: files; Name: "{#LocalRagDataRoot}\installation.json"
 
 [Code]
 const
@@ -67,6 +84,8 @@ var
   ExistingProvider: String;
   ExistingWeaviateEndpoint: String;
   ExistingLanceDbPath: String;
+  ExistingSettingsSchemaV2: Boolean;
+  PostInstallIncomplete: Boolean;
 
 function Quote(const Value: String): String;
 begin
@@ -217,7 +236,7 @@ var
   Provider: String;
 begin
   ExistingSettingsState := ExistingSettingsNone;
-  SettingsPath := ExpandConstant('{localappdata}\LocalRag\install-settings.json');
+  SettingsPath := ExpandConstant('{#LocalRagDataRoot}\install-settings.json');
   if not FileExists(SettingsPath) then Exit;
   ExistingSettingsState := ExistingSettingsInvalid;
   if not LoadStringFromFile(SettingsPath, Json) then Exit;
@@ -234,6 +253,7 @@ begin
   end;
 
   if Pos('"schemaVersion":2', String(Json)) = 0 then Exit;
+  ExistingSettingsSchemaV2 := True;
   if not TryGetJsonString(String(Json), 'provider', Provider) then Exit;
   if CompareText(Provider, 'Weaviate') = 0 then
   begin
@@ -312,7 +332,7 @@ begin
     'Setup preserves this mutable directory during repair, upgrade, and uninstall.',
     False, '');
   LanceDbPage.Add('');
-  LanceDbPage.Values[0] := ExpandConstant('{param:LANCEDBPATH|{localappdata}\LocalRag\data\lancedb}');
+  LanceDbPage.Values[0] := ExpandConstant('{param:LANCEDBPATH|{#LocalRagDataRoot}\data\lancedb}');
 
   if ExistingSettingsState = ExistingSettingsValid then
   begin
@@ -353,8 +373,39 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ErrorMessage: String;
   RequestedProvider: String;
+  DiscoveryPath: String;
+  DiscoveryJson: AnsiString;
+  ExistingVersion: String;
+  ExistingPackedVersion: Int64;
+  SetupPackedVersion: Int64;
 begin
   Result := '';
+#ifdef LocalRagTestRoot
+  if not IsValidLanceDbPath('{#LocalRagTestRoot}') or
+     (Pos('\artifacts\runs\', Lowercase('{#LocalRagTestRoot}')) = 0) or
+     (Pos('..', '{#LocalRagTestRoot}') <> 0) then
+  begin
+    Result := 'Isolated installer test root must be an absolute path inside artifacts\runs.';
+    Exit;
+  end;
+#endif
+  DiscoveryPath := ExpandConstant('{#LocalRagDataRoot}\installation.json');
+  if FileExists(DiscoveryPath) then
+  begin
+    if not LoadStringFromFile(DiscoveryPath, DiscoveryJson) or
+       not TryGetJsonString(String(DiscoveryJson), 'version', ExistingVersion) or
+       not StrToVersion(ExistingVersion, ExistingPackedVersion) or
+       not StrToVersion('{#AppVersion}', SetupPackedVersion) then
+    begin
+      Result := 'Existing installation version is invalid. Setup refuses an unverified downgrade.';
+      Exit;
+    end;
+    if ComparePackedVersion(ExistingPackedVersion, SetupPackedVersion) > 0 then
+    begin
+      Result := 'Setup refuses to downgrade a newer Local RAG installation. Use a supported upgrade or a coherent application rollback.';
+      Exit;
+    end;
+  end;
   RequestedProvider := Trim(ExpandConstant('{param:PROVIDER|}'));
   if (RequestedProvider <> '') and (CompareText(RequestedProvider, 'Weaviate') <> 0) and
      (CompareText(RequestedProvider, 'LanceDb') <> 0) then
@@ -411,8 +462,7 @@ begin
   end;
 
   CodeCommand := FindCodeCommand();
-  if CodeCommand = '' then
-    Result := 'Visual Studio Code was not found. Install VS Code with its command-line launcher, then run Local RAG Setup again.';
+
 end;
 
 procedure WriteDiscoveryFiles();
@@ -422,7 +472,7 @@ var
   SettingsJson: String;
   InstallationJson: String;
 begin
-  DataDirectory := ExpandConstant('{localappdata}\LocalRag');
+  DataDirectory := ExpandConstant('{#LocalRagDataRoot}');
   if not ForceDirectories(DataDirectory) then
     RaiseException('Unable to create Local RAG data directory: ' + DataDirectory);
 
@@ -433,8 +483,9 @@ begin
     SettingsJson := '{"schemaVersion":2,"provider":"LanceDb","lanceDb":{"path":"' + JsonEscape(LanceDbPath) + '"}}' + #13#10;
   InstallationJson := '{"schemaVersion":1,"version":"{#AppVersion}","hostExecutable":"' + JsonEscape(HostExecutable) + '"}' + #13#10;
 
-  if not SaveStringToFile(DataDirectory + '\install-settings.json', SettingsJson, False) then
-    RaiseException('Unable to write Local RAG installer settings.');
+  if not ExistingSettingsSchemaV2 then
+    if not SaveStringToFile(DataDirectory + '\install-settings.json', SettingsJson, False) then
+      RaiseException('Unable to write Local RAG installer settings.');
   if not SaveStringToFile(DataDirectory + '\installation.json', InstallationJson, False) then
     RaiseException('Unable to write Local RAG installation discovery.');
 end;
@@ -445,9 +496,16 @@ var
   VsixPath: String;
   Parameters: String;
 begin
+  if CodeCommand = '' then Exit;
   VsixPath := ExpandConstant('{tmp}\local-rag-{#AppVersion}.vsix');
-  Parameters := '/D /S /C "' + Quote(CodeCommand) + ' --install-extension ' + Quote(VsixPath) + ' --force"';
-  if not Exec(ExpandConstant('{cmd}'), Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  Parameters := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' +
+    Quote(ExpandConstant('{tmp}\Install-VsCodeExtension.ps1')) + ' -CodeCommand ' + Quote(CodeCommand) +
+    ' -VsixPath ' + Quote(VsixPath) + ' -Version "{#AppVersion}"';
+#ifdef LocalRagTestRoot
+  Parameters := Parameters + ' -UserDataDirectory ' + Quote(ExpandConstant('{#LocalRagTestRoot}\vscode-user')) +
+    ' -ExtensionsDirectory ' + Quote(ExpandConstant('{#LocalRagTestRoot}\vscode-extensions'));
+#endif
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     RaiseException('Unable to launch the Visual Studio Code extension installer.');
   if ResultCode <> 0 then
     RaiseException('Visual Studio Code failed to install the Local RAG extension (exit code ' + IntToStr(ResultCode) + '). Run Setup again after repairing the VS Code command-line launcher.');
@@ -474,9 +532,21 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
-    WriteDiscoveryFiles();
+    PostInstallIncomplete := True;
     InstallVsCodeExtension();
+    WriteDiscoveryFiles();
     ProbeConnectivity();
+    PostInstallIncomplete := False;
+  end;
+end;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if PostInstallIncomplete then
+  begin
+    Log('ERROR: Required post-install migration/discovery did not finish. Installed files may remain; prior discovery is retained until migration succeeds.');
+    Result := 42;
   end;
 end;
 
@@ -491,9 +561,12 @@ begin
     UninstallCodeCommand := FindCodeCommand();
     if UninstallCodeCommand <> '' then
     begin
-      Parameters := '/D /S /C "' + Quote(UninstallCodeCommand) + ' --uninstall-extension starlinx-llc.local-rag"';
+      Parameters := '/D /S /C "' + Quote(UninstallCodeCommand) + ' --uninstall-extension ghostworx-llc.local-rag"';
+#ifdef LocalRagTestRoot
+      Parameters := '/D /S /C "' + Quote(UninstallCodeCommand) + ' --user-data-dir ' + Quote(ExpandConstant('{#LocalRagTestRoot}\vscode-user')) + ' --extensions-dir ' + Quote(ExpandConstant('{#LocalRagTestRoot}\vscode-extensions')) + ' --uninstall-extension ghostworx-llc.local-rag"';
+#endif
       if (not Exec(ExpandConstant('{cmd}'), Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
-        Log('WARNING: VS Code did not remove starlinx-llc.local-rag during uninstall.');
+        Log('WARNING: VS Code did not remove ghostworx-llc.local-rag during uninstall.');
     end
     else
       Log('WARNING: VS Code command-line launcher was unavailable during uninstall; the extension was not removed.');

@@ -68,7 +68,7 @@ The skill-local template files are immutable sources. Copy the exact source temp
 
 ## Codex Development
 
-Use this workflow for projects that create Codex solutions, customizations, agents, skills, or plugins. The implementation agent is [`codex-engineer`](.codex/agents/swe/codex-engineer.toml). Use the installed `swe-codex` skills, (or in`plugins/swe-codex/skills/`) as appropriate: `$new-plugin`, `$new-skill`, `$new-agent`, and `$orchestrate`.
+Use this workflow for projects that create Codex solutions, customizations, agents, skills, or plugins. The registered implementation agent is [`codex-engineer`](agents/engineers/codex-engineer.toml). Use the installed `swe-codex` plugin skills when available: `$new-plugin`, `$new-skill`, `$new-agent`, and `$orchestrate`. The plugin is an external dependency and is not vendored in this repository.
 
 Use this same workflow for C#, Java, Rust, other application stacks, or unfamiliar or unknown projects, first inspect the applicable local instructions, repository structure, available build and test tooling, and the user's intent.  Do not assume the work is a Codex customization.
 

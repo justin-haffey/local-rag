@@ -1,5 +1,6 @@
 param(
     [string]$Configuration = "Release",
+    [string]$OutputDirectory,
     [string]$CargoPath,
     [string]$ProtocPath,
     [string]$VsDevCmdPath
@@ -8,10 +9,13 @@ param(
 $ErrorActionPreference = "Stop"
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repositoryRoot "src\LocalRag.Host\LocalRag.Host.csproj"
-$output = Join-Path $repositoryRoot "src\LocalRag.Host\bin\win-x64"
+$output = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) { Join-Path $repositoryRoot "src\LocalRag.Host\bin\win-x64" } else { [IO.Path]::GetFullPath($OutputDirectory) }
+New-Item -ItemType Directory -Force -Path $output | Out-Null
 
 dotnet publish $project --configuration $Configuration --runtime win-x64 --self-contained true --output $output
 if ($LASTEXITCODE -ne 0) { throw "Backend publish failed with exit code $LASTEXITCODE." }
+
+& (Join-Path $PSScriptRoot 'Test-ManagerPackage.ps1') -HostPublishDirectory $output | Out-Host
 
 $nativeArguments = @{
     Configuration = $Configuration

@@ -1,0 +1,52 @@
+# Candidate 5 — durable vector-write recovery and path diagnostics
+
+Candidate 5 is an unsigned local corrective candidate built on October 17, 2026. It contains the durable vector-write journal and the missing-directory diagnostic correction. The normal installer/VSIX pair completed the packaging pipeline; a separately compiled isolated installer using the exact shipping payload passed all ten installation scenarios. External distribution remains disabled. Candidate 3's recorded human review and all previous candidate artifacts remain preserved; they do not establish release consent for this changed Host.
+
+## Exact package and inputs
+
+Paths below are under [the Candidate 5 run](../../../artifacts/runs/p1-20261017-native-candidate5/).
+
+| Artifact | SHA-256 | Size |
+| --- | --- | ---: |
+| [Normal installer](../../../artifacts/runs/p1-20261017-native-candidate5/release-candidate-5/LocalRag-Setup-0.1.0.exe) | `275F6834A92AD92049B0ED39D23D030061EAF246F412B1A7E2203AF2A7015178` | 163,042,191 bytes |
+| [VSIX](../../../artifacts/runs/p1-20261017-native-candidate5/release-candidate-5/local-rag-0.1.0.vsix) | `06F84C248DFDF73619D2C1FA4F3D8D9324A5E91C70EF0CC81E493F77A78348DC` | 23,506 bytes |
+| [Authoritative source snapshot](../../../artifacts/runs/p1-20261017-native-candidate5/release-candidate-5/build-source-snapshot.json) | `1852C32B6C7659240CA92DAE7D419555D921AEAFC185A06404FE7407886FDC0F` | 209 inputs |
+| [Release manifest](../../../artifacts/runs/p1-20261017-native-candidate5/release-candidate-5/release-manifest.json) | `9F98E51472E8147962CF09915503641960CD89E1466E4417B4AEF742072D3A06` | Exact normal pair |
+| [Isolated execution report](../../../artifacts/runs/p1-20261017-native-candidate5/installer-final/installer-execution.json) | `49D910AADE00F326F14D6ED3E4E303153D9C725539B1A3E0C1A4299B02E0431A` | 10/10 passed |
+| [Distinct isolated installer](../../../artifacts/runs/p1-20261017-native-candidate5/installer-final/build/LocalRag-Setup-0.1.0.exe) | `7C91D059AEFCDC65057BE61554DBA95A6D031E243D15D52D8065C4CDDAE453F3` | 163,042,526 bytes |
+
+Source set: `3194CF22D14C5696DC45A49B7BC1006428E6ADB5B3FC7676F6FB1EED8A27D6CB`. The parent independently copied and rehashed all 209 input files into [source-candidate-5](../../../artifacts/runs/p4-20261017-manager/source-candidate-5/), preserving the authoritative manifest alongside them. The [final verification](../../../artifacts/runs/p1-20261017-native-candidate5/final-verification.json) records the unchanged inventory and zero mismatches at 06:49:06 UTC. The CI definition is separately inventoried in [the sealed CI evidence](../../../artifacts/runs/p8-windows-native-ci-20261017/integrity-index.json); `.github` metadata is not misrepresented as a compiled product input.
+
+The [source comparison](../../../artifacts/runs/p1-20261017-native-candidate5/source-scope-comparison.json) identifies five changed production files: the four journal contract/indexing/SQLite files and `ManagerEndpoints.cs`. New tests and CI scripts are included; Rust, embedding, provider implementation, launcher, extension runtime and UI source are unchanged.
+
+## Correctness evidence and its boundaries
+
+The [independent journal review](P1-ACTIVE-WRITE-INDEPENDENT-REVIEW.md) and [implementation evidence](P3-ACTIVE-WRITE-RECOVERY.md) retain the original real-provider failure and the final repair. New and obsolete chunk IDs are persisted before provider mutation. Manifest publication and intent retirement are ordered so cancellation, partial cleanup, deleted files and restored files can be reconciled without losing known IDs. The final embedded lane passed 46/46, including four actual LanceDB/ONNX active-write races, fourteen durable journal contracts and twenty-eight affected regressions. The standard managed suite passed 206 tests with 34 explicit opt-in exclusions and no failures.
+
+Those managed suites preceded the later one-line missing-directory diagnostic guard. The [final Windows path lane](P3-WINDOWS-PATH-BOUNDARIES.md) passed 3/3 against that guard, including exact catalog and legacy route errors, canonical duplicate roots, actual junction refusal and a task-owned denied directory. All four task junctions were removed, four saved ACL descriptors matched exactly, and eight sentinels remained unchanged. These are source-linked test builds; their assembly hashes are not described as identical to the RID-specific published Host.
+
+Four matching live Weaviate active-write cases remain pending. Automatic approval review rejected the exact retained test-container startup command with **“blocked by policy”** and provided no further reason. The command was not executed or retried. At that earlier test boundary, Docker Desktop was restored to its prior off state. Offline external-provider installer cases do not substitute for those live cases.
+
+The new [Windows native CI definition](P1-WINDOWS-NATIVE-CI.md) passed its local actionlint and 33 contract fixtures. It requires exact assets and mandatory native results without false-green opt-in skips and uploads evidence only. No remote CI run was triggered; the original built-in-CI execution requirement remains open.
+
+## Packaging validation
+
+The [normal invocation](../../../artifacts/runs/p1-20261017-native-candidate5/build-invocation.json) completed in 569.39 seconds, including 455.36 seconds of normal Inno compilation. It performed managed Release publish, manager/Razor/launcher validation, native PE/ABI/hash/license/runtime-import closure checks, exact model validation, clean npm restore, compile/lint, all 46 extension tests and actual VSCE 4 packaging. Clean restore reported zero npm vulnerabilities. Default secret and `.env` scanning remains enabled as documented in [the build-tool correction](P1-BUILD-TOOL-ADVISORIES.md). Existing VSIX repository/LICENSE warnings remain visible; no publishing or signing credentials were used.
+
+The unchanged locked cached Cargo target completed in 33.83 seconds. This reused the hardened native DLL, SHA-256 `5DD8296C4516DED51CA581847598D5A42E924532F69D1F396D84ED42A18CA455`; it is not a fresh Rust build. The retained, verified Inno 6.7.3 compiler was reused from Candidate 4's isolated tools directory without installing a global compiler.
+
+The [full Host comparison](../../../artifacts/runs/p1-20261017-native-candidate5/published-full-host-comparison.json) records 398/402 files identical to Candidate 4. Only `LocalRag.Host.dll`, its PDB and the regenerated native provenance/import inventory differ. Published Host DLL SHA-256 is `958572923685B25B23849AD083A78F7A7CDBB10711B5E8E01AAFEAF57FC791BC`. Native, ONNX managed/native runtime, model, CRT, launcher and web payload bytes are unchanged. All ten VSIX entry bytes match Candidate 4, as shown by [the entry comparison](../../../artifacts/runs/p1-20261017-native-candidate5/vsix-entry-comparison.json).
+
+## Isolated installer and remaining acceptance
+
+The [isolated invocation](../../../artifacts/runs/p1-20261017-native-candidate5/installer-invocation.json) completed in 635.81 seconds, including 477.49 seconds compiling its distinct test installer. It uses the same installer logic and exact normal Host/native/CRT/model/VSIX payload, with a separate compile-time AppId and guarded app/data/Start Menu/editor directories. All ten cases passed: missing provider refused; fresh LanceDB; unsafe provider switch refused; schema 2 repair; newer schema refused; downgrade refused; uninstall retains data and removes discovery; schema 1 upgrade preserves Weaviate; Weaviate schema 2 repair; and fresh external Weaviate selection. Installed native/CRT validation and exact model hashes passed. Protected normal installation/discovery/token files were unchanged, and the test AppId registration was absent at completion. Retained fixtures and case logs remain available.
+
+The first final verifier stopped at an assumed Docker-off assertion; [that observation is retained](../../../artifacts/runs/p1-20261017-native-candidate5/final-verification-initial-blocker.json). Read-only inspection found an unattributed Docker backend started at 06:18:27 UTC and an available engine pipe. The exact owned Weaviate container was still exited, with its original label, image, loopback port binding and no mounts; see [external-state inventory](../../../artifacts/runs/p1-20261017-native-candidate5/docker-external-state-observation.json). No Docker start, retry, stop or provider test was performed in this packaging campaign. The corrected final verifier records actual availability alongside source/profile/scenario results. This does not establish Docker-free installed launch, and the external-provider cases validate selection/persistence without connecting to Weaviate.
+
+All existing ingestion benchmarks predate the durable journal writes. Their measured short-corpus improvement and long/synthetic target variance are not Candidate 5 throughput measurements. The new SQLite work may affect throughput; no benchmark was requested or repeated in this packaging cycle. The performance gate remains unresolved.
+
+The operator guidance in [scripts/README](../../../scripts/README.md) explains journal recovery and downgrade limitations: an older Host ignores the new intent table, so downgrading is unsafe while pending intents remain. Historical pre-journal orphan vectors are not automatically discoverable; documented remove/re-register recovery preserves source files but changes source identity and configuration membership. The existing deep custom native database-path limitation remains explicit.
+
+The normal installed-launcher/index/search flow still needs execution in a disposable profile or VM to protect existing user state; this is a test-isolation strategy, not a clean-OS or multi-machine product requirement. Paired real desktop clients, actual native CI execution, the pending Weaviate races, performance disposition and applicable Microsoft runtime redistribution entitlement remain open. No new signing requirement is introduced. This local package does not establish external release consent, and the plan's all-checkbox stop criterion is not met.
+
+The [run manifest](../../../artifacts/runs/p1-20261017-native-candidate5/manifest.json) and [evidence hash index](../../../artifacts/runs/p1-20261017-native-candidate5/evidence-sha256.json) bind the terminal result. Candidate 3 and Candidate 4 installer/VSIX hashes were rechecked unchanged. Luna (`gpt-6-luna medium`) owns readability cleanup; prior candidates, failing runs, source archives and rollback evidence are retained.

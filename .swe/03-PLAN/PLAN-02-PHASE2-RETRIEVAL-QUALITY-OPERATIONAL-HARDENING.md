@@ -5,7 +5,7 @@
 **Status:** Approved
 **Owner:** LocalRAG engineering
 **Target release:** Phase 2; version and date not yet committed
-**Last updated:** 2026-07-22
+**Last updated:** 2026-10-17 (Candidate 3 human acceptance retained; Candidates 3/4 historical packages; active-write/path correction verified; Candidate 5 installer/VSIX and isolated campaign complete; historical proposal retained)
 
 Related documents:
 
@@ -17,6 +17,66 @@ Related documents:
 ---
 
 ## Summary
+
+The current Windows delivery record is [the October 16 plan](../../reports/10-16-2026/plan/README.md).
+Embedded LanceDB now has a fresh locked Windows x64 build, real provider parity,
+native/process/ownership/reset/rollback verification and actual isolated setup
+scenarios. See [P1 evidence](../../reports/10-16-2026/evidence/P1-NATIVE-RELEASE.md)
+for quantitative outcomes, the hardware-dependent ingestion target shortfall,
+same-source candidate2 installer/VSIX, ten passing isolated setup scenarios,
+and remaining normal installed-launch and release gates. The project owner
+accepted candidate3 implementation/evidence on 2026-10-17; see the [decision
+record](../../reports/10-16-2026/plan/HUMAN-ACCEPTANCE-2026-10-17.md). All 197
+compiled inputs remain unchanged after execution. Signed app-local MSVC
+dependency closure is verified; redistribution entitlement remains unconfirmed
+for external distribution and does not block local development. This paragraph
+supersedes obsolete native-scaffold observations; it does not authorize
+distribution.
+
+The authorized candidate3 follow-up restricts dynamic padding to the exact
+validated embedding model/vocabulary/runtime identities and preserves tested
+mixed-catalog rankings/profile identity. Judged-corpus ingestion improves above
+the lower target, while the unchanged moderate synthetic corpus remains below
+it. Deep custom LanceDB paths remain an explicit support constraint. The
+October 16 candidate3 evidence recorded extension build-tool advisories; the
+October 17 VSCE 4 migration cleared the current npm audit. Candidate4 completed
+the normal installer/VSIX pipeline, passed 46 extension tests and 10/10
+isolated installer scenarios, with all 201 inputs independently preserved and
+verified. See the [candidate4 report](../../reports/10-17-2026/evidence/P1-CANDIDATE4.md)
+and [build-tool migration evidence](../../reports/10-17-2026/evidence/P1-BUILD-TOOL-ADVISORIES.md).
+Candidate 3's human acceptance authorizes continued development. Candidate 4
+repackages the unchanged published Host/native runtime after a build-tool
+correction; no repeat development-approval gate is added. Normal-profile
+installed launch and the final technical release decision remain open; a
+disposable profile or VM is a test-isolation method, not a new clean-OS or
+multi-machine product requirement. R2.10-supply_chain requires a CI build, but
+candidate 4's verified build was local and no CI execution evidence is recorded.
+Redistribution entitlement constrains external distribution only and does not
+block local development. The ingestion-target variance remains unwaived, and
+distribution consent is absent.
+
+### Current recovery and release evidence — 2026-10-17
+
+The active-write regression in sealed Candidate 3/4 host binaries led to a
+durable vector-intent correction in the current source. Final focused embedded
+validation passed 46/46 with zero skips; the standard managed suite passed 206,
+failed zero and explicitly skipped 34 opt-in tests. Windows path-boundary
+checks passed 3/3. Four matching Weaviate cases remain blocked/unexecuted after
+automatic review rejected container startup. Local native-CI definition checks
+passed actionlint 1.7.12 and 33 contract fixtures, but R2.10 hosted execution
+remains open. Historical unjournaled orphans are not repaired by the journal;
+Candidate 3/4 packages remain unchanged and candidate5 capture is in progress.
+See the [active-write correction](../../reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md),
+[path evidence](../../reports/10-17-2026/evidence/P3-WINDOWS-PATH-BOUNDARIES.md),
+and [CI definition evidence](../../reports/10-17-2026/evidence/P1-WINDOWS-NATIVE-CI.md).
+Candidate 5 completed the normal installer/VSIX build and 10/10 exact-payload
+isolated installer scenarios; its 209 input files were independently verified.
+At final verification, an unattributed Docker backend was running while the
+owned Weaviate container remained exited, so Docker-off installation is not
+established. See the [Candidate 5 report](../../reports/10-17-2026/evidence/P1-CANDIDATE5.md).
+The existing Candidate 3 human acceptance authorizes continued development;
+external distribution consent remains absent, and the technical release
+decision remains open.
 
 Phase 2 turns the working local Windows MVP into a higher-quality, recoverable retrieval product with structural chunks, resilient synchronization, context-aware ranking, client-to-source authorization, richer MCP and VS Code experiences, actionable diagnostics, an approved cross-platform packaging path, and a selectable vector-store provider. The phase extends the existing shared application layer and preserves local-first and read-only-by-default boundaries while supporting either external local Weaviate or in-process LanceDB.
 
@@ -136,13 +196,22 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 
 ### Delivery sequence
 
+**October 16, 2026 supersession:** the active delivery sequence is
+[P0–P4 in the follow-up plan](../../reports/10-16-2026/plan/README.md).
+The broader sequence and feature dependencies below preserve the historical
+Phase 2 proposal. FEATURE-04 credentials/grants and FEATURE-08 cross-platform
+or container hosting remain rejected and are not prerequisites for the current
+metadata/configuration, local website, persistent lifecycle, or Windows native
+packaging work. References to FEATURE-04 elsewhere in this document describe
+that historical proposal; they do not authorize or require its implementation.
+
 - [ ] Approve the Phase 2 boundary, create/accept the missing standalone ADRs, select the language corpus, authorization schema, reranker policy, and packaging RID matrix.
 - [x] Implement FEATURE-01 and FEATURE-02 in parallel after their data/contract decisions are accepted.
-- [ ] Implement FEATURE-04 before exposing any new source-scoped surface.
+- Rejected historical dependency: FEATURE-04 before new source-scoped surfaces. Superseded by the explicit catalog/configuration convention; local/global is not an access-control label.
 - [ ] Implement FEATURE-03, then validate retrieval and authorization through shared REST contracts.
 - [ ] Implement FEATURE-05 and FEATURE-06 over the shared retrieval/authorization contracts.
 - [ ] Implement FEATURE-07 after indexing, search, and authorization events are stable.
-- [ ] Implement FEATURE-08 after runtime contracts and discovery schema are stable.
+- Rejected historical dependency: FEATURE-08 cross-platform/container packaging. Current delivery retains the native Windows host and its existing installer/VSIX boundary.
 - [x] Implement FEATURE-09 only after ADR-003 is accepted; preserve the standard read-only MCP surface and externally managed Weaviate process boundary.
 - [ ] Implement FEATURE-10 after ADR-006 acceptance; preserve Weaviate compatibility, ADR-003 reset safety, and provider-independent REST/MCP behavior.
 - [ ] Run the complete quality, security, live-dependency, packaging, and documentation release gate.
@@ -160,7 +229,7 @@ Phase 2 turns the working local Windows MVP into a higher-quality, recoverable r
 | FEATURE-03 | Contextual retrieval pipeline       | Must     | [FEATURE-03](../04-FEATURE/FEATURE-03-CONTEXTUAL-RETRIEVAL-PIPELINE.md)       | R2.3-*       | POS-03/NEG-03/EDGE-03 | Not started |
 | FEATURE-04 | Client-to-source authorization      | Rejected | [FEATURE-04](../04-FEATURE/FEATURE-04-CLIENT-TO-SOURCE-AUTHORIZATION.md)      | R2.4-*       | POS-04/NEG-04/EDGE-04 | Not started |
 | FEATURE-05 | Expanded read-only MCP capabilities | Should   | [FEATURE-05](../04-FEATURE/FEATURE-05-EXPANDED-READ-ONLY-MCP-CAPABILITIES.md) | R2.5-*       | POS-05/NEG-05/EDGE-05 | Not started |
-| FEATURE-06 | VS Code search experience           | Must     | [FEATURE-06](../04-FEATURE/FEATURE-06-VSCODE-SEARCH-EXPERIENCE.md)            | R2.6-*       | POS-06/NEG-06/EDGE-06 | Not started |
+| FEATURE-06 | VS Code search experience           | Must     | [FEATURE-06](../04-FEATURE/FEATURE-06-VSCODE-SEARCH-EXPERIENCE.md)            | R2.6-*       | POS-06/NEG-06/EDGE-06 | Implemented in part; completion verification and release evidence open |
 | FEATURE-07 | Metrics and diagnostics dashboard   | Must     | [FEATURE-07](../04-FEATURE/FEATURE-07-METRICS-AND-DIAGNOSTICS-DASHBOARD.md)   | R2.7-*       | POS-07/NEG-07/EDGE-07 | Not started |
 | FEATURE-08 | Cross-platform host packaging       | Rejected | [FEATURE-08](../04-FEATURE/FEATURE-08-CROSS-PLATFORM-HOST-PACKAGING.md)       | R2.8-*       | POS-08/NEG-08/EDGE-08 | Not started |
 | FEATURE-09 | Local RAG management plugin and host API | Must | [FEATURE-09](../04-FEATURE/FEATURE-09-LOCAL-RAG-MANAGEMENT-PLUGIN.md) | R2.9-* | POS-09/NEG-09/EDGE-09 | Completed |

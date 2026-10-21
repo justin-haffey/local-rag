@@ -1,6 +1,6 @@
 # Feature: Embedded LanceDB Vector Store
 
-Status: Implementation in progress; blocked on native LanceDB completion and release verification
+Status: Windows x64 implementation and same-source local package verified; Candidate 3 implementation/evidence accepted by the project owner 2026-10-17; Candidate 5 is the latest completed installer/VSIX with 10/10 isolated scenarios and 209 verified inputs. Candidate 3/4 remain immutable historical packages with the subsequently found active-write bug. Normal-profile installed launch, R2.10 hosted CI execution and final technical release decision remain open.
 
 Links:  
 Plan: [.swe/03-PLAN/PLAN-02-PHASE2-RETRIEVAL-QUALITY-OPERATIONAL-HARDENING.md](../03-PLAN/PLAN-02-PHASE2-RETRIEVAL-QUALITY-OPERATIONAL-HARDENING.md)  
@@ -13,21 +13,58 @@ ADRs: [ADR-006: Pluggable Vector Store with Embedded LanceDB](../02-ADR/ADR-006-
 
 - [x] Generalize configuration, health, installer settings, extension launch, and management descriptions around a selected vector-store provider.
 - [ ] Add the pinned Rust LanceDB native project and versioned C ABI with generated header, safe ownership, bounded batches, and platform builds.
-- [ ] Implement `LanceDbVectorStore` behind the existing `IVectorStore` contract with schema, merge-upsert, delete, vector/BM25/hybrid search, filters, and maintenance.
-- [ ] Add provider identity, exclusive-path locking, ownership verification, reset/recovery, and fail-closed provider-change detection. Provider identity, managed locking, and mismatch detection are implemented; native ownership/reset/recovery remains incomplete.
+- [x] Implement `LanceDbVectorStore` behind the existing `IVectorStore` contract with schema, merge-upsert, delete, vector/BM25/hybrid search, filters, and maintenance.
+- [x] Add provider identity, exclusive-path locking, ownership verification, reset/recovery, and fail-closed provider-change detection. Fresh native, process, public HTTP and managed fault tests are linked in P1 evidence.
 - [x] Add installer UI/silent parameters for embedded LanceDB or external local Weaviate and migrate settings schema v1 to v2 compatibly.
 - [ ] Add provider contract, parity, management, native-fault, packaging, upgrade, and end-to-end tests.
 - [ ] Run .NET/Rust/extension/installer/live-provider verification and record evidence before changing feature status.
-- [ ] Update README, scripts, architecture, troubleshooting, data-retention, native-license, and recovery documentation.
+- [x] Update README, scripts, architecture, troubleshooting, data-retention, native-license, and recovery documentation.
 
-### Implementation evidence — 2026-07-26
+### Implementation evidence — 2026-07-26 (historical)
 
 - Completed provider-neutral host options, validation, DI, health, management reset targeting, legacy Weaviate compatibility, and a persisted SQLite provider fingerprint that fails closed on indexed-state mismatch.
 - Completed schema-v2 installer/extension discovery, fresh/unattended provider choice, repair/upgrade preservation, provider-specific launch environment, native-package manifest validation, and Windows x64 installer contract tests.
-- Added a versioned native ABI/header and managed `SafeHandle`/manifest/path-lock adapter scaffold. The native database operations and managed Arrow IPC codec intentionally return a bounded not-ready failure; they do not yet implement LanceDB CRUD/search/reset.
+- Added a versioned native ABI/header and managed `SafeHandle`/manifest/path-lock adapter scaffold. At that time, native operations and the managed Arrow IPC codec returned a bounded not-ready failure.
 - Verification passed: `dotnet build .\LocalRag.sln -c Release --no-restore` (0 warnings/errors); `dotnet test .\LocalRag.sln -c Release --no-restore` (150 passed, 4 explicitly gated live tests skipped); `dotnet format .\LocalRag.sln --verify-no-changes --no-restore`; extension `npm test` (27 passed) and `npm run lint`; `Test-InstallerPackaging.Tests.ps1`; and elevated `Test-InstallerScript.Tests.ps1` with Inno Setup 6.7.3.
-- Required completion evidence is unavailable/failed: no Rust/Cargo or MSVC toolchain is installed; no `Cargo.lock`, native DLL/PDB, real Arrow IPC implementation, LanceDB CRUD/search/reset tests, live LanceDB/Weaviate parity, performance, package hash/license inventory, clean-machine install, or full installer build exists.
+- Required completion evidence was unavailable at that time. See the current evidence below before using these historical tool/package observations.
 - FEATURE-10 must not be marked Complete or released until the remaining native implementation and every mapped POS/NEG/EDGE release gate passes.
+
+### Current implementation and verification evidence — 2026-10-16
+
+The active execution record is [P1 native release evidence](../../reports/10-16-2026/evidence/P1-NATIVE-RELEASE.md).
+It distinguishes actual commands/results from pending native, package and human
+release gates. The assessment results below remain historical evidence from
+earlier that day, rather than the latest test totals.
+
+- Native tests now explicitly skip unavailable assets in managed-only runs and fail without a manifest when `LOCALRAG_NATIVE_RELEASE=1`; both outcomes were executed and recorded in TRX.
+- The pinned toolchain is available in isolated run tools. A current RustSec audit identified ten vulnerabilities in the old lock; compatible h2/quinn-proto/rustls patch updates resolved them without additional suppressions. The Windows graph audit passes with visible `paste` and `unsafe-libyaml` unmaintained warnings.
+- ABI review and real execution corrected DLL unloading while SDK process-wide workers remained active, result-buffer release on post-call cancellation, and writer-lock release before shutdown drained. One validated DLL reference per canonical path remains until process teardown; a changed hash requires restart. Native ranking now gives equal raw scores equal ranks with a stable chunk-ID tie-break, and alpha endpoints exclude the zero-weight retrieval channel.
+- The fresh locked native release build and PE/export/license checks pass. Nine native correctness/real ONNX/public HTTP tests pass, along with separate contention, concurrent disposal/reopen, corruption/refusal/restore probes and coherent quiesced rollback. All six Rust tests, fmt/clippy and full .NET format pass. The pre-guard complete managed correctness selection passed 198 tests with two explicit opt-in skips; current guard follow-up passes 18 affected and 17 Docker-unavailable checks.
+- Both real providers pass the fixed shared 32-judgment relevance/search gates in lexical/vector/hybrid modes; native 1000-row search during incremental ingestion has p95 43.88 ms and peak working set 520 MB, with complete indexed/unindexed tails. Serial reference preparation measures about 2.9 files/s; no claim that the hardware-dependent 10 files/s engineering target is met. Production pipeline measurement and final package sizes are linked in P1 evidence.
+- The installer now refuses an unsupported version downgrade. Its actual execution harness uses a separate compile-time test identity/root and isolated VS Code directories, with an explicit distinction from a fresh Windows profile test of the normal installer.
+- Final candidate3's same-source installer/VSIX and ten actual isolated fresh/repair/upgrade/refusal/uninstall scenarios pass, with all 200 source inputs unchanged, normal profile state hashes unchanged and its test AppId removed. Published ORT eligibility is verified and embedded public HTTP/native checks pass with Docker unavailable. The project owner accepted candidate3's implementation/evidence on 2026-10-17; see [the decision record](../../reports/10-16-2026/plan/HUMAN-ACCEPTANCE-2026-10-17.md). Normal fresh-profile standalone install/launch remains unexecuted. Earlier candidates remain retained.
+- Post-fix regression passes 11 native/public HTTP checks, including nested Windows sources through both providers. Corrected production ingestion warm medians are 2.019–2.813 files/s across providers/corpora, below the hardware-dependent 10 files/s engineering target. The final shipped-runtime native search p95 is 37.93 ms with complete tails; it does not waive the ingestion gap.
+- Ten signed app-local MSVC release CRT files and their import closure are staged and hash-validated. Applicable redistribution entitlement is unconfirmed and constrains external distribution only; it does not block local development. The measured engineering-target variance remains unresolved and unwaived.
+- A subsequently authorized exact-identity dynamic-padding guard preserves observed vectors, all 128 mixed retrieval rankings and embedding profile identity; unknown runtimes/models retain fixed width. Actual judged-corpus medians improve to 14.954/21.478 files/s, while moderate synthetic medians remain 2.513/2.692 and below the lower 10 target. Candidate3 follow-up is linked in P1 evidence. Deep custom vector paths can fail native readiness; short-path guidance and the retained failure/probe make this support constraint explicit. At the October 16 snapshot, extension build-tool advisories remained for human disposition; see the dated October 17 update below for the current tooling result.
+
+### Current candidate and tooling update — 2026-10-17
+
+Candidate 4 completed the normal installer/VSIX pipeline after the VSCE 4 migration. It passed all 46 extension tests, a full npm audit with zero advisories, and 10/10 exact-payload isolated installer scenarios; an independently verified snapshot preserves all 201 inputs. The published Host/native runtime assets match candidate 3. See the [candidate 4 report](../../reports/10-17-2026/evidence/P1-CANDIDATE4.md) and [build-tool migration evidence](../../reports/10-17-2026/evidence/P1-BUILD-TOOL-ADVISORIES.md). Candidate 3's recorded human acceptance authorizes continued development; packaging this unchanged-runtime tooling correction does not add a repeat development-approval gate. The candidate is unsigned as a local artifact, not because signing is an added acceptance criterion. Normal-profile installed launch and the final technical release decision remain open; a disposable profile or VM is a test-isolation method, not a new clean-OS or multi-machine product requirement. Applicable Microsoft redistribution entitlement constrains external distribution only. No distribution consent has been given.
+
+R2.10-supply_chain requires native code to be built in CI. Candidate 4's verified build was executed locally; no CI execution evidence is recorded yet. The locally built package does not close that requirement.
+
+### Current source correction and verification — 2026-10-17
+
+The embedded-provider test exposed a stale-vector window when Pause followed a successful vector mutation but preceded SQLite manifest publication. The current source now journals new and obsolete vector IDs durably before mutation, publishes file manifests and retirement atomically, and recovers unmanifested pending IDs before reconciliation completes. The journal does not discover historical orphan vectors from older hosts; Candidate 3 and Candidate 4 remain immutable historical packages with the known issue. See the [active-write correction and limits](../../reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md) and [independent review](../../reports/10-17-2026/evidence/P1-ACTIVE-WRITE-INDEPENDENT-REVIEW.md).
+
+The final focused embedded validation passed 46/46 with zero skips; the standard managed suite passed 206, failed zero, and explicitly skipped 34 opt-in tests. Windows path-boundary validation passed 3/3. Four corresponding Weaviate journal cases remain unexecuted because automatic review blocked container startup. The Windows native CI definition passed actionlint 1.7.12 and 33 local contract fixtures, but no remote CI run has occurred; R2.10 remains open. Candidate 5's exact-payload isolated installer campaign passed 10/10 and its 209 build inputs were independently verified; see the [Candidate 5 package report](../../reports/10-17-2026/evidence/P1-CANDIDATE5.md). At final verification an unattributed Docker backend was running and the owned Weaviate test container remained exited, so these results do not establish Docker-off installed acceptance. See [path evidence](../../reports/10-17-2026/evidence/P3-WINDOWS-PATH-BOUNDARIES.md) and [CI definition evidence](../../reports/10-17-2026/evidence/P1-WINDOWS-NATIVE-CI.md). Existing Candidate 3 human acceptance authorizes continued development; it does not grant distribution consent or change the unresolved technical release decision.
+
+### Earlier October 16 assessment (historical)
+
+- Current source contains the embedded LanceDB native and managed implementations, including CRUD/search paths, provider selection, management targeting, package scripts, and integration coverage. The native DLL identified by `artifacts/native-test/lancedb-native.manifest.json` loaded successfully in a targeted managed integration run; its manifest SHA-256 is `D9D93E6F0036C2010EE6A7FA88F640C999099A9C93DB69D1245EEDE6FC342A58`.
+- The current status assessment recorded `dotnet test LocalRag.sln -c Release --no-restore` at 158 passed, 4 skipped, 0 failed, and extension `npm test` at 27 passed. A separate targeted `LanceDbNativeIntegrationTests` invocation passed 1 test against that manifest-selected DLL.
+- The Rust source was not rebuilt for that assessment. The tested binary therefore does not establish equivalence with the current Rust source or a reproducible clean native build. Full native fault/ownership/reset coverage, live provider parity, installer/VSIX interaction, clean restore, Rust/supply-chain gates, performance, and supported-release matrix remain unverified.
+- These results establish implemented code and a narrow executed native-DLL path. They do not establish FEATURE-10 completion, reproducible native release readiness, or package acceptance. See [the current status report](../../reports/10-16-2026/analysis/CURRENT-STATUS.md) for evidence limits.
 
 ---
 
@@ -82,7 +119,6 @@ Let a developer install and run LocalRAG without Docker or a separate vector dat
 - R2.10-ranking: lexical, vector, and hybrid modes remain observable and deterministic; provider score differences cannot alter authorization, filtering, limits, or stable tie-breaking.
 - R2.10-exclusive_open: one host owns a LanceDB path; contention/corruption/ABI mismatch fails readiness with repair guidance.
 - R2.10-owned_reset: confirmed reset affects only selected-provider data proven to belong to this installation; unrelated LanceDB tables/paths and Weaviate collections are preserved.
-- R2.10-supply_chain: native code is pinned, built in CI, checksummed, licensed, audited, content-validated, and packaged per supported RID; runtime native downloads are forbidden.
 - R2.10-no_migration: installer refuses an in-place provider change when indexed state exists and explains the explicit reset/rebuild requirement.
 
 ---
@@ -251,7 +287,7 @@ sequenceDiagram
 - Native ABI/version, hashes, licenses, dependency audits, unsafe review, package content, and rollback/downgrade gates pass.
 - .NET, Rust, extension, format/lint, live-provider, performance, and installer verification pass with no skipped required evidence.
 - DESIGN, ADR-006, PLAN-02, FEATURE-08 compatibility notes, README, scripts, installation, troubleshooting, data-retention, and recovery documentation are synchronized.
-- A human reviewer accepts the recorded implementation and release evidence before status changes to Complete.
+- A human reviewer accepts the recorded implementation and release evidence before status changes to Complete. **Satisfied for candidate3 evidence by the project-owner decision dated 2026-10-17** (see [acceptance record](../../reports/10-16-2026/plan/HUMAN-ACCEPTANCE-2026-10-17.md)); the candidate4 packaging correction does not require a separate development approval. Remaining technical release gates, including the R2.10 CI execution evidence, still prevent Complete status. Distribution consent and applicable redistribution entitlement also remain unresolved.
 
 ---
 

@@ -21,7 +21,8 @@ public sealed partial class StartupInitializationService(
     ResetStateStore resetState,
     HostMaintenanceCoordinator maintenance,
     IOptions<LocalRagOptions> options,
-    ILogger<StartupInitializationService> logger) : IHostedService
+    ILogger<StartupInitializationService> logger,
+    SourceIndexingStateStore? indexingStates = null) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -65,6 +66,19 @@ public sealed partial class StartupInitializationService(
                 }
                 continue;
             }
+
+            if (indexingStates is not null && source.Status == SourceStatus.Paused && (await indexingStates.GetAsync(source.SourceId, cancellationToken)).UpdatedUtc is null)
+                await indexingStates.SetAsync(source.SourceId, "Paused", "Paused", cancellationToken);
+
+            if (indexingStates is not null && !(await indexingStates.GetAsync(source.SourceId, cancellationToken)).AllowsWork)
+            {
+                await indexingStates.SetAsync(source.SourceId, "Paused", "Paused", cancellationToken);
+                await sources.SetStatusAsync(source.SourceId, SourceStatus.Paused, null, cancellationToken);
+                continue;
+            }
+
+            if (indexingStates is not null && (await indexingStates.GetAsync(source.SourceId, cancellationToken)).State == "Resuming" && source.Status == SourceStatus.Paused)
+                await sources.SetStatusAsync(source.SourceId, SourceStatus.Pending, null, cancellationToken);
 
             if (!Directory.Exists(source.CanonicalRootPath))
             {

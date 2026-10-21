@@ -2,6 +2,8 @@
   <PropertyGroup>
     <AssemblyName>LocalRag.Host</AssemblyName>
     <RootNamespace>LocalRag</RootNamespace>
+    <Version>0.2.0</Version>
+    <Company>Ghostworx LLC</Company>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
@@ -17,5 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LocalRag.Host.Tests" />
+    <Content Include="LocalRag.Launcher.psm1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Start-LocalRag.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,7 +1,7 @@
 # ADR-006: Pluggable Vector Store with Embedded LanceDB
 
 Status: Accepted  
-Implementation status: In progress; native LanceDB operations and release verification are blocked  
+Implementation status: Windows x64 native/provider and same-source local package verification passed; Candidate 3 implementation/evidence accepted by the project owner 2026-10-17; Candidate 5 is the latest completed installer/VSIX with 10/10 isolated scenarios and 209 verified inputs. Candidate 3/4 remain immutable historical packages with the later-discovered active-write bug. Normal-profile installed launch, R2.10 hosted CI execution and final technical release decision remain open.
 Date: 2026-07-26  
 Related Features: [.swe/04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md](../04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md)  
 Supersedes: The externally-managed-Weaviate-only constraint in [PLAN-02](../03-PLAN/PLAN-02-PHASE2-RETRIEVAL-QUALITY-OPERATIONAL-HARDENING.md) and [FEATURE-08](../04-FEATURE/FEATURE-08-CROSS-PLATFORM-HOST-PACKAGING.md); Weaviate remains supported.
@@ -11,17 +11,83 @@ Supersedes: The externally-managed-Weaviate-only constraint in [PLAN-02](../03-P
 ## Implementation plan (step-by-step)
 
 - [x] Generalize vector-store configuration, health, installer discovery, and reset descriptions without changing `IVectorStore` search/indexing semantics.
-- [ ] Add a pinned Rust native library using the official LanceDB Rust SDK and expose a narrow, versioned C ABI.
-- [ ] Implement the managed LanceDB adapter, schema/index lifecycle, ownership verification, exclusive-open behavior, and deterministic cleanup.
+- [x] Add a pinned Rust native library using the official LanceDB Rust SDK and expose a narrow, versioned C ABI.
+- [x] Implement the managed LanceDB adapter, schema/index lifecycle, ownership verification, exclusive-open behavior, and deterministic cleanup.
 - [x] Add installer selection for embedded LanceDB or an external local Weaviate endpoint; preserve existing selections on repair/upgrade.
 - [ ] Add provider contract, parity, packaging, corruption, reset, cancellation, and platform tests.
 - [ ] Run .NET, Rust, extension, installer, live-provider, format, security, and package-content verification.
-- [ ] Update architecture, installation, recovery, licensing, and support documentation.
+- [x] Update architecture, installation, recovery, licensing, and support documentation.
 
 Partial implementation and verification evidence is recorded in
-[FEATURE-10](../04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md#implementation-evidence--2026-07-26).
-The accepted decision is not release-ready: the checked-in native project is currently a fail-closed ABI scaffold,
-not a functioning LanceDB implementation.
+[FEATURE-10](../04-FEATURE/FEATURE-10-EMBEDDED-LANCEDB-VECTOR-STORE.md).
+The accepted decision is not release-ready. The historical assessment used an
+available hash-validated DLL without rebuilding it. That limitation does not
+describe the fresh October 16 locked source build recorded below. Keep the
+dated assessment as history, separate from current verification.
+
+The active October 16 follow-up is recorded in [P1 release evidence](../../reports/10-16-2026/evidence/P1-NATIVE-RELEASE.md),
+including the fresh source-tied build, patched dependency audit, real judged
+provider parity, process corruption/contention/shutdown tests, owned reset,
+quiesced SQLite/vector/ownership rollback and ten actual isolated installer
+scenarios. Rust tests/fmt/clippy and full .NET format pass. A process-pinned
+module is required because SDK workers outlive individual database handles;
+database resources and writer locks still close normally. The project owner
+accepted candidate3 implementation/evidence on 2026-10-17; see the [decision
+record](../../reports/10-16-2026/plan/HUMAN-ACCEPTANCE-2026-10-17.md). The normal installer
+in a fresh Windows profile and standalone launch remain untested. Final candidate3 provenance ties all 200 unchanged inputs to the
+normal installer/VSIX; ten separate isolated setup scenarios and embedded
+Docker-unavailable checks pass. Actual production ingestion measures
+2.019–2.813 files/s across providers/corpora, below the hardware-dependent
+10 files/s target. App-local signed MSVC runtime imports are verified, but
+applicable redistribution entitlement is unconfirmed and external distribution
+is not approved; entitlement constrains external distribution, not local
+development. The separate exact-payload isolated campaign passes ten cases
+and the published embedding runtime's guard is enabled. Historical
+toolchain absence and scaffold-only observations do not describe the current code.
+
+The subsequent guarded dynamic-padding follow-up preserves the tested embedding
+profile and mixed existing/new vectors. It raises judged-corpus ingestion above
+the lower target, but moderate synthetic ingestion remains 2.513–2.692 files/s;
+no blanket performance pass is claimed. Candidate3 evidence also records native
+failure at deep custom data paths and retained extension build-tool advisories
+at the October 16 snapshot. Short local storage paths and explicit disposition
+of the data-path limit remain part of the supported-release review; acceptance
+of candidate3 evidence does not waive them or authorize distribution.
+
+The October 17 candidate 4 build completed with VSCE 4, a zero-advisory npm
+audit, 46 passing extension tests and 10/10 exact-payload isolated installer
+scenarios; all 201 inputs were independently preserved and verified. See the
+[candidate 4 report](../../reports/10-17-2026/evidence/P1-CANDIDATE4.md) and
+[build-tool migration evidence](../../reports/10-17-2026/evidence/P1-BUILD-TOOL-ADVISORIES.md).
+Candidate 3's human acceptance authorizes continued development; repackaging
+the unchanged Host/native runtime does not create a separate development
+approval gate. Normal-profile installed launch remains open; a disposable
+profile or VM is a test-isolation method, not a new clean-OS or multi-machine
+product requirement. R2.10-supply_chain requires a CI build, but the current
+candidate build was local and no CI execution evidence is recorded. The final
+technical release decision remains open; redistribution entitlement constrains
+external distribution only, and no distribution consent has been given.
+
+The subsequent active-write regression found that sealed Candidate 3/4 host
+binaries could leave stale vectors after a provider mutation completed but
+SQLite manifest publication was interrupted. Current sources durably journal
+new and obsolete IDs before provider mutation and recover unmanifested intents
+before reconciliation completes; historical unjournaled orphans are outside
+this mechanism. Final embedded validation passed 46/46 with zero skips, the
+standard managed suite passed 206 with 34 explicit opt-in skips, and Windows
+path checks passed 3/3. Four corresponding Weaviate cases remain blocked and
+unexecuted after automatic review rejected container startup. The native CI
+definition passed actionlint and 33 local contract fixtures, but no remote
+workflow has run. Candidate 5 completed the normal installer/VSIX build and
+10/10 exact-payload isolated installer campaign; all 209 inputs were verified.
+At final verification an unattributed Docker backend was running while the
+owned Weaviate container remained exited, so Docker-off installed acceptance is
+not established. See the
+[active-write correction](../../reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md),
+[path results](../../reports/10-17-2026/evidence/P3-WINDOWS-PATH-BOUNDARIES.md),
+and [CI definition results](../../reports/10-17-2026/evidence/P1-WINDOWS-NATIVE-CI.md).
+The Candidate 3 human acceptance authorizes continued development; it does not
+change the technical release decision or authorize distribution.
 
 ---
 

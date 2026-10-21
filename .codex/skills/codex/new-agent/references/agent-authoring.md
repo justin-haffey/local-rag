@@ -11,8 +11,7 @@ This repository uses the current Codex custom-agent schema from the official Cod
 
 ## Repository Pattern
 
-- `.codex/agents/swe/` is for coding agents.
-- `.codex/agents/` is for application domain agents.
+- `.codex/agents/` is organized by role: `architects/`, `database/`, `developers/`, `documentation/`, and `engineers/`.
 - `.codex/config.toml` is the root registry for agent entries and shared MCP inventory.
 - `.codex/agents/copilot/AGENTS.override.md` routes the Copilot collection.
 
@@ -95,10 +94,10 @@ Add a matching root registry entry for the new agent:
 ```toml
 [agents.my_agent]
 description = "Use this agent for ..."
-config_file = "agents/swe/my-agent.toml"
+config_file = "agents/developers/my-agent.toml"
 ```
 
-Use `agents/copilot/...` in `config_file` for agents that live in the Copilot collection. If the agent is in `.codex/agents/copilot/`, also update `.codex/agents/copilot/AGENTS.override.md`.
+Place the definition in the matching role directory, then use its path relative to `.codex/` in `config_file` (for example, `agents/developers/my-agent.toml`). No Copilot agent collection is registered in this repository; if one is added, document its routing and override file with that registration.
 
 ## MCP Server Rules
 

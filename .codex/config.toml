@@ -34,7 +34,7 @@ config_file = "agents/developers/csharp-developer.toml"
 
 [agents.azure_db_developer]
 description = "Use this agent for Azure SQL and Azure Cosmos DB data design, schema and container modeling, database scripting, and database-focused implementation guidance."
-config_file = "agents/database/azure-db-developer.toml"
+config_file = "agents/database/database-developer.toml"
 
 [agents.full_stack_developer]
 description = "Use this agent for senior-level full-stack work that spans understanding complex systems, scaffolding new solution areas, and implementing advanced cross-layer code with strong attention to structure, integrations, and long-term maintainability."

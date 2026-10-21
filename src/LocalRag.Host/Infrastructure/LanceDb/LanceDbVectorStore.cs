@@ -20,6 +20,8 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
     private string? _ownershipId;
     private long _documentsSinceMaintenance;
     private bool _disposed;
+    private readonly object _lifetime = new();
+    private int _activeOperations;
 
     public string ResetTarget => $"lancedb:{_options.Table}";
     public string ResetDescription => "the owned Local RAG LanceDB table";
@@ -49,7 +51,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task EnsureReadyAsync(CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
+        using var operation = AcquireOperation();
         if (_database is not null)
         {
             await Task.Run(() => _native!.EnsureReady(_database, cancellationToken), cancellationToken);
@@ -76,9 +78,9 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
                     "The embedded LanceDB path is already owned by another LocalRAG host.");
             }
 
-            _ownershipId = await _ownershipStore.GetOrCreateAsync(cancellationToken);
             try
             {
+                _ownershipId = await _ownershipStore.GetOrCreateAsync(cancellationToken);
                 _native = _nativeFactory();
                 _database = _native.Open(path, _options.Table, _ownershipId);
                 await Task.Run(() => _native.EnsureReady(_database, cancellationToken), cancellationToken);
@@ -102,6 +104,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task UpsertAsync(IReadOnlyList<VectorDocument> documents, CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         if (documents.Count == 0) return;
         await EnsureReadyAsync(cancellationToken);
         foreach (var batch in documents.Chunk(Math.Clamp(_options.BatchSize, 1, LanceDbIpcCodec.MaxRows)))
@@ -127,6 +130,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task DeleteAsync(IReadOnlyList<string> chunkIds, CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         var distinct = chunkIds.Distinct(StringComparer.Ordinal).ToArray();
         if (distinct.Length == 0) return;
         await EnsureReadyAsync(cancellationToken);
@@ -139,6 +143,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task DeleteSourceAsync(string sourceId, CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         if (string.IsNullOrWhiteSpace(sourceId)) throw new ArgumentException("Source ID is required.", nameof(sourceId));
         await EnsureReadyAsync(cancellationToken);
         await Task.Run(() => _native!.DeleteSource(_database!, sourceId, cancellationToken), cancellationToken);
@@ -149,6 +154,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
         IReadOnlyList<float> queryVector,
         CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         ValidateSearch(request, queryVector);
         await EnsureReadyAsync(cancellationToken);
         var alpha = request.Mode switch
@@ -180,6 +186,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task<bool> VerifyOwnershipAsync(string ownershipId, CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         await EnsureReadyAsync(cancellationToken);
         return await Task.Run(
             () => _native!.VerifyOwnership(_database!, ownershipId, cancellationToken),
@@ -188,6 +195,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     public async Task ResetOwnedStoreAsync(string ownershipId, CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         await EnsureReadyAsync(cancellationToken);
         if (!await VerifyOwnershipAsync(ownershipId, cancellationToken))
         {
@@ -203,18 +211,25 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
 
     internal async Task OptimizeAsync(CancellationToken cancellationToken)
     {
+        using var operation = AcquireOperation();
         await EnsureReadyAsync(cancellationToken);
         await Task.Run(() => _native!.Optimize(_database!, cancellationToken), cancellationToken);
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        _database?.Dispose();
-        _native?.Dispose();
-        _pathLock?.Dispose();
-        _initialization.Dispose();
+        lock (_lifetime)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            // Preserve exclusive writer ownership until every native operation
+            // and initialization has drained, including Task.Run continuations.
+            while (_activeOperations != 0) Monitor.Wait(_lifetime);
+            _database?.Dispose();
+            _native?.Dispose();
+            _pathLock?.Dispose();
+            _initialization.Dispose();
+        }
     }
 
     internal static void ValidateSearch(SearchRequest request, IReadOnlyList<float> queryVector)
@@ -234,4 +249,26 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
     }
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    private OperationLease AcquireOperation()
+    {
+        lock (_lifetime)
+        {
+            ThrowIfDisposed();
+            _activeOperations++;
+            return new OperationLease(this);
+        }
+    }
+
+    private sealed class OperationLease(LanceDbVectorStore owner) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner._lifetime)
+            {
+                owner._activeOperations--;
+                Monitor.PulseAll(owner._lifetime);
+            }
+        }
+    }
 }

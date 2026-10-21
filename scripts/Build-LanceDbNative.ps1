@@ -4,6 +4,7 @@ param(
     [string]$Configuration = 'Release',
     [Parameter(Mandatory)]
     [string]$OutputDirectory,
+    [string]$TargetDirectory,
     [string]$CargoPath,
     [string]$ProtocPath,
     [string]$VsDevCmdPath
@@ -35,6 +36,11 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $nativeRoot = Join-Path $repositoryRoot 'src\LocalRag.LanceDb.Native'
 $output = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $output | Out-Null
+$target = 'x86_64-pc-windows-msvc'
+if ([string]::IsNullOrWhiteSpace($TargetDirectory)) {
+    $TargetDirectory = if ([string]::IsNullOrWhiteSpace($env:CARGO_TARGET_DIR)) { Join-Path $nativeRoot 'target' } else { $env:CARGO_TARGET_DIR }
+}
+$targetDirectoryPath = [System.IO.Path]::GetFullPath($TargetDirectory)
 
 $cargo = Resolve-Tool -RequestedPath $CargoPath -CommandName 'cargo.exe' -Fallbacks @(
     (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'),
@@ -64,7 +70,7 @@ foreach ($line in $environmentLines) {
     }
 }
 $env:PROTOC = $protoc
-$buildArguments = @('build', '--locked')
+$buildArguments = @('build', '--locked', '--target', $target, '--target-dir', $targetDirectoryPath)
 if ($Configuration -eq 'Release') { $buildArguments += '--release' }
 Push-Location $nativeRoot
 try {
@@ -74,18 +80,19 @@ try {
     Pop-Location
 }
 
-$librarySource = Join-Path $nativeRoot "target\$profile\localrag_lancedb.dll"
+$librarySource = Join-Path $targetDirectoryPath "$target\$profile\localrag_lancedb.dll"
 if (-not (Test-Path -LiteralPath $librarySource -PathType Leaf)) {
     throw "The native build did not create $librarySource."
 }
 $libraryDestination = Join-Path $output 'localrag_lancedb.dll'
 Copy-Item -LiteralPath $librarySource -Destination $libraryDestination -Force
-$pdbSource = Join-Path $nativeRoot "target\$profile\localrag_lancedb.pdb"
+& (Join-Path $PSScriptRoot 'Stage-MsvcRuntime.ps1') -OutputDirectory $output | Out-Host
+$pdbSource = Join-Path $targetDirectoryPath "$target\$profile\localrag_lancedb.pdb"
 if (Test-Path -LiteralPath $pdbSource -PathType Leaf) {
     Copy-Item -LiteralPath $pdbSource -Destination (Join-Path $output 'localrag_lancedb.pdb') -Force
 }
 
-$metadataText = & $cargo metadata --locked --format-version 1 --manifest-path (Join-Path $nativeRoot 'Cargo.toml')
+$metadataText = & $cargo metadata --locked --filter-platform $target --format-version 1 --manifest-path (Join-Path $nativeRoot 'Cargo.toml')
 if ($LASTEXITCODE -ne 0) { throw "Cargo dependency inventory failed with exit code $LASTEXITCODE." }
 $metadata = $metadataText | ConvertFrom-Json
 $resolvedIds = @($metadata.resolve.nodes | ForEach-Object id)
@@ -140,6 +147,10 @@ $manifest = [ordered]@{
             file = 'THIRD-PARTY-NOTICES-lancedb.json'
             sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $noticePath).Hash
         }
+        [ordered]@{
+            file = 'THIRD-PARTY-NOTICES-msvc.txt'
+            sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $output 'THIRD-PARTY-NOTICES-msvc.txt')).Hash
+        }
     )
 }
 $manifestPath = Join-Path $output 'lancedb-native.manifest.json'
@@ -151,6 +162,36 @@ $manifestPath = Join-Path $output 'lancedb-native.manifest.json'
 
 & (Join-Path $PSScriptRoot 'Test-LanceDbNativePackage.ps1') -HostPublishDirectory $output | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Native package validation failed with exit code $LASTEXITCODE." }
+
+# Keep build provenance beside the strict runtime ABI manifest, whose schema is
+# deliberately independent of build-machine details.
+$sourceFiles = @('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/lib.rs', 'include/localrag_lancedb.h')
+$sourceHashes = @($sourceFiles | ForEach-Object {
+    [ordered]@{ path = $_; sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $nativeRoot $_)).Hash }
+})
+$provenance = [ordered]@{
+    schemaVersion = 1
+    createdUtc = [DateTime]::UtcNow.ToString('o')
+    sourceHead = (& git -C $repositoryRoot rev-parse HEAD | Out-String).Trim()
+    workingTree = @(& git -C $repositoryRoot status --porcelain=v1 --untracked-files=all)
+    sources = $sourceHashes
+    buildScriptSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $PSCommandPath).Hash
+    cargo = (& $cargo --version | Out-String).Trim()
+    protoc = (& $protoc --version | Out-String).Trim()
+    target = $target
+    targetDirectory = $targetDirectoryPath
+    arguments = $buildArguments
+    librarySha256 = $manifest.sha256
+    manifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifestPath).Hash
+    dependencyInventorySha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $noticePath).Hash
+    msvcRuntimeManifestSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $output 'msvc-runtime.manifest.json')).Hash
+    peImportClosureSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $output 'msvc-runtime-imports.json')).Hash
+    byteIdenticalBuildVerified = $false
+}
+[System.IO.File]::WriteAllText(
+    (Join-Path $output 'lancedb-build.provenance.json'),
+    (($provenance | ConvertTo-Json -Depth 8) + "`r`n"),
+    [System.Text.UTF8Encoding]::new($false))
 
 [pscustomobject]@{
     LibraryPath = $libraryDestination

@@ -19,6 +19,13 @@ release/
 *.exe*
 artifacts/
 artifacts/*
+!artifacts/evaluation/
+artifacts/evaluation/*
+!artifacts/evaluation/feature-01-coverage.json
+!artifacts/evaluation/feature-01-retrieval.json
+
+# Reproducible native source, manifests and Cargo.lock remain tracked; only Rust build output is disposable.
+/src/LocalRag.LanceDb.Native/target/
 
 # Node
 node_modules/

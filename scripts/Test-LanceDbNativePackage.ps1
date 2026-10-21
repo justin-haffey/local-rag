@@ -151,6 +151,8 @@ foreach ($license in $licenses) {
     }
 }
 
+& (Join-Path $PSScriptRoot 'Stage-MsvcRuntime.ps1') -OutputDirectory $publishDirectory -ValidateOnly -SkipBinaryInspection:$SkipBinaryInspection | Out-Null
+
 [pscustomobject]@{
     ManifestPath = $manifestPath
     LibraryPath = $libraryPath

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "solution": {
+    "name": "My solution",
+    "description": ""
+  },
+  "instanceId": "5ac8aee5-356f-4a44-8ef0-bfbf8eba6d08",
+  "knowledgeBases": [
+    {
+      "sourceId": "2fd4e4215a7a4dbd9155dc78663d68ee"
+    }
+  ]
+}

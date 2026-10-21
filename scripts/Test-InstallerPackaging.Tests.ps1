@@ -45,8 +45,26 @@ try {
         licenses = @([ordered]@{ file = 'LICENSE-lancedb.txt'; sha256 = $licenseHash })
     }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    $runtimeNames = @('concrt140.dll', 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll', 'vccorlib140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll')
+    $runtimeFiles = @($runtimeNames | ForEach-Object {
+        $path = Join-Path $fixtureRoot $_
+        [IO.File]::WriteAllBytes($path, [byte[]](5, 6, 7, 8))
+        [ordered]@{ file = $_; sha256 = (Get-FileHash -LiteralPath $path).Hash }
+    })
+    $runtimeNotice = Join-Path $fixtureRoot 'THIRD-PARTY-NOTICES-msvc.txt'
+    [IO.File]::WriteAllText($runtimeNotice, 'fixture notice')
+    [ordered]@{ schemaVersion = 1; rid = 'win-x64'; files = $runtimeFiles; noticeFile = 'THIRD-PARTY-NOTICES-msvc.txt'; noticeSha256 = (Get-FileHash -LiteralPath $runtimeNotice).Hash } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $fixtureRoot 'msvc-runtime.manifest.json') -Encoding utf8
 
     & $validator -HostPublishDirectory $fixtureRoot -SkipBinaryInspection | Out-Null
+    $runtimeFault = Join-Path $fixtureRoot 'vcruntime140.dll'
+    [IO.File]::WriteAllBytes($runtimeFault, [byte[]](9, 9, 9, 9))
+    try {
+        & $validator -HostPublishDirectory $fixtureRoot -SkipBinaryInspection | Out-Null
+        throw 'Expected MSVC runtime hash mismatch to fail.'
+    } catch {
+        if ($_.Exception.Message -notmatch 'MSVC runtime hash mismatch') { throw }
+    }
+    [IO.File]::WriteAllBytes($runtimeFault, [byte[]](5, 6, 7, 8))
 
     $manifest.rid = 'linux-x64'
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8

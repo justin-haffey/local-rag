@@ -13,11 +13,13 @@ Fresh interactive setup recommends **Embedded LanceDB** and also offers **extern
 Fresh unattended setup must choose exactly one provider:
 
 ```powershell
-.\LocalRag-Setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /PROVIDER=LanceDb /LANCEDBPATH=C:\LocalRagData\lancedb
-.\LocalRag-Setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /PROVIDER=Weaviate /WEAVIATEBASEURL=http://localhost /WEAVIATEPORT=8080
+.\LocalRag-Setup-0.2.0.exe /VERYSILENT /SUPPRESSMSGBOXES /PROVIDER=LanceDb /LANCEDBPATH=C:\LocalRagData\lancedb
+.\LocalRag-Setup-0.2.0.exe /VERYSILENT /SUPPRESSMSGBOXES /PROVIDER=Weaviate /WEAVIATEBASEURL=http://localhost /WEAVIATEPORT=8080
 ```
 
 Provider values are exactly `LanceDb` and `Weaviate`. Provider-specific parameters are used only for the selected provider. A valid existing schema-v1 record is interpreted as Weaviate and rewritten as schema v2. Repair and upgrade preserve the existing provider and settings; a conflicting `/PROVIDER` is refused before installation writes. Corrupt or newer settings also fail closed. Setup never migrates, resets, or silently changes a provider.
+
+The 0.2.0 VS Code extension identifier is `ghostworx-llc.local-rag`; earlier packages used `starlinx-llc.local-rag`. Setup verifies the new extension registration before removing the old publisher entry, and retains the old registration if the new one cannot be verified. This publisher change does not migrate or reset Local RAG settings, indexes, model files, or other user data. Existing VS Code windows may need **Developer: Reload Window** (or a restart) to activate the updated extension.
 
 Schema-v2 settings are discriminated:
 

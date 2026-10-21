@@ -4,7 +4,7 @@ Analysis date: 2026-10-16. Prepared by The Organizer for Ghostworx.
 
 Keep the existing component layout and make source, generated output, durable evidence, and agent configuration clearly distinguishable. The highest-value cleanup is correcting broken references and preserving the active LanceDB work, followed by predictable artifact retention. A wholesale folder reorganization would add migration risk with little demonstrated benefit.
 
-This document contains proposed instructions only. No cleanup, source edits, moves, deletions, or build/test execution were performed by the housekeeping subtask. Verification evidence supplied by the parallel current-status assessment is identified below. All checkboxes remain open deliberately.
+This document records the housekeeping analysis as prepared: no cleanup, source edits, moves, deletions, or build/test execution had occurred at that point. Execution is tracked separately in the [P0 cleanup journal](../plan/P0-JOURNAL.md) and [cleanup checklist](../plan/01-CLEANUP.md); the proposals and evidence below remain the source inventory. Verification evidence supplied by the parallel current-status assessment is identified below.
 
 ## Evidence and coverage
 

@@ -10,6 +10,46 @@ namespace LocalRag.Host.Tests;
 public sealed class LanceDbVectorStoreTests
 {
     [Fact]
+    public async Task DisposalDrainsNativeWorkBeforeReleasingExclusiveWriterLock()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "localrag-lancedb-shutdown-" + Guid.NewGuid().ToString("N"));
+        var vectors = Path.Combine(root, "vectors");
+        var options = new LocalRagOptions { DataDirectory = Path.Combine(root, "data") };
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var native = new RecordingNativeApi { OnUpsert = () => { entered.Set(); Assert.True(release.Wait(TimeSpan.FromSeconds(15))); } };
+        try
+        {
+            using var ownership = new InstallationOwnershipStore(Options.Create(options));
+            using var store = new LanceDbVectorStore(
+                new LanceDbOptions { Path = vectors, Table = "rag_chunks_v1", BatchSize = 100 },
+                ownership, new LanceDbIpcCodec(), () => native);
+            await store.EnsureReadyAsync(CancellationToken.None);
+            var write = store.UpsertAsync(Documents(1), CancellationToken.None);
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(15)));
+            var disposing = Task.Run(store.Dispose);
+            try
+            {
+                Assert.Throws<IOException>(() => new FileStream(Path.Combine(vectors, ".localrag-exclusive.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+                Assert.False(native.Disposed);
+            }
+            finally
+            {
+                release.Set();
+            }
+            await write;
+            await disposing.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.True(native.Disposed);
+            using var acquired = new FileStream(Path.Combine(vectors, ".localrag-exclusive.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally
+        {
+            release.Set();
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task UpsertRunsBoundedMaintenanceAtDocumentThreshold()
     {
         var root = Path.Combine(Path.GetTempPath(), "localrag-lancedb-store-" + Guid.NewGuid().ToString("N"));
@@ -63,17 +103,23 @@ public sealed class LanceDbVectorStoreTests
     {
         public int UpsertCalls { get; private set; }
         public int OptimizeCalls { get; private set; }
+        public Action? OnUpsert { get; init; }
+        public bool Disposed { get; private set; }
 
         public LanceDbSafeHandle Open(string path, string table, string ownershipId) =>
             new(new IntPtr(1), _ => true);
         public void EnsureReady(LanceDbSafeHandle database, CancellationToken cancellationToken) { }
-        public void Upsert(LanceDbSafeHandle database, byte[] ipc, CancellationToken cancellationToken) => UpsertCalls++;
+        public void Upsert(LanceDbSafeHandle database, byte[] ipc, CancellationToken cancellationToken)
+        {
+            OnUpsert?.Invoke();
+            UpsertCalls++;
+        }
         public void DeleteChunks(LanceDbSafeHandle database, byte[] ipc, CancellationToken cancellationToken) { }
         public void DeleteSource(LanceDbSafeHandle database, string sourceId, CancellationToken cancellationToken) { }
         public byte[] Search(LanceDbSafeHandle database, LanceDbSearchWireRequest request, CancellationToken cancellationToken) => [];
         public bool VerifyOwnership(LanceDbSafeHandle database, string ownershipId, CancellationToken cancellationToken) => true;
         public void ResetOwned(LanceDbSafeHandle database, string ownershipId, CancellationToken cancellationToken) { }
         public void Optimize(LanceDbSafeHandle database, CancellationToken cancellationToken) => OptimizeCalls++;
-        public void Dispose() { }
+        public void Dispose() => Disposed = true;
     }
 }

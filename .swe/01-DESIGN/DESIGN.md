@@ -1,5 +1,18 @@
 # High-Level Design Document: Local RAG Pipeline for Developer Folders with Hosted C# MCP Server
 
+## October 16, 2026 implementation scope
+
+The owner-approved [follow-up plan](../../reports/10-16-2026/plan/README.md) governs the current delivery. Older sections below include proposed capabilities; they are not assertions that every capability ships. Executed outcomes are recorded in the plan and its linked evidence.
+
+- Keep the native Windows ASP.NET Core host, with embedded LanceDB or external local Weaviate selected explicitly. The management website runs in the same process; no host container migration is authorized.
+- Extend the existing one-folder source catalog with name, description, scope intent and revision. Local/global describes intended reuse, not permissions. Existing source IDs and indexed data survive metadata edits.
+- A deliberately selected `.localrag.json` identifies the public catalog instance and exact source IDs for a project. It contains no credentials or endpoint settings. Missing, invalid, empty or stale configuration must never broaden searches in configuration-aware clients. The legacy omitted-source API remains broad by design.
+- Add persistent pause/resume through shared lifecycle services. Paused sources keep data and identity but are not searched; resume reconciles before restoring visibility. Removal remains a separately confirmed index operation and preserves original files.
+- Serve a same-origin manager with short-lived browser sessions and request protections, host folder selection, project configuration authoring, diagnostics and an independent Windows launcher. Editor and browser share one writer host and the same application services.
+- FEATURE-04 workspace credentials/grants and FEATURE-08 cross-platform/container hosting remain rejected. This catalog convention does not enforce workspace isolation. Broader historical proposals for remote embeddings, reranking, neighbors or similarity tools are not part of this follow-up.
+
+Native reproducibility, real-provider behavior, packaged installation and combined product checks are release gates. An implemented feature or a passing managed-only lane does not close those gates.
+
 **Version:** 2.0  
 **Date:** July 2026  
 **Status:** Proposed Architecture  
@@ -19,6 +32,8 @@ This document defines a local-first Retrieval-Augmented Generation (RAG) platfor
 The hosted MCP server is a first-class integration surface for AI coding assistants and external agent hosts. It exposes controlled search, vector, metadata, and index-inspection operations over Streamable HTTP while reusing the same application services as the VS Code and REST interfaces.
 
 The design is local by default. Source files, embeddings, metadata, and search results remain on the developer workstation unless the operator explicitly configures a remote embedding model, remote Weaviate instance, or network-accessible MCP endpoint. The selected searchable store is either an operator-managed Weaviate endpoint or in-process LanceDB under the LocalRAG data directory, as governed by [ADR-006](../02-ADR/ADR-006-pluggable-vector-store-with-embedded-lancedb.md).
+
+For current host writes, SQLite is also the durable journal for vector IDs being added or retired: intents are recorded before provider mutation, and reconciliation removes unmanifested pending IDs before completing recovery. This protects newly journaled operations; it cannot discover historical orphan vectors produced by older unjournaled hosts. The correction is packaged in Candidate 5; see the [recovery evidence](../../reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md) and [Candidate 5 package report](../../reports/10-17-2026/evidence/P1-CANDIDATE5.md). Candidate 5's isolated campaign does not establish Docker-off installation: its final verification observed an unattributed Docker backend, while the owned Weaviate container remained stopped.
 
 ---
 
