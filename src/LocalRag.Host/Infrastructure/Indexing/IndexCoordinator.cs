@@ -1,6 +1,7 @@
 using LocalRag.Application;
 using LocalRag.Domain;
 using LocalRag.Infrastructure.Processing;
+using LocalRag.Infrastructure.Sqlite;
 
 namespace LocalRag.Infrastructure.Indexing;
 
@@ -170,7 +171,8 @@ public sealed partial class IndexCoordinator(
             var embeddings = 0;
             var upserts = 0;
             var enumeration = CreateEnumerationOptions();
-            foreach (var path in Directory.EnumerateFiles(source.CanonicalRootPath, "*", enumeration))
+            var gitFiles = await GitFileSnapshot.ReadAsync(source.CanonicalRootPath, cancellationToken);
+            foreach (var path in gitFiles ?? Directory.EnumerateFiles(source.CanonicalRootPath, "*", enumeration))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var info = new FileInfo(path);
@@ -194,13 +196,16 @@ public sealed partial class IndexCoordinator(
 
             var deleted = 0;
             var existing = await indexState.GetChunksForSourceAsync(sourceId, cancellationToken);
-            foreach (var removed in existing.GroupBy(chunk => chunk.RelativePath).Where(group => !observed.Contains(group.Key)))
+            var indexedFiles = indexState is SqliteIndexStateStore sqlite
+                ? await sqlite.GetFilesForSourceAsync(sourceId, cancellationToken)
+                : existing.GroupBy(chunk => chunk.FileId).Select(group => new IndexedFile(group.Key, sourceId, group.First().RelativePath, "", 0, DateTimeOffset.MinValue)).ToArray();
+            foreach (var removed in indexedFiles.Where(file => !observed.Contains(file.RelativePath.Replace('\\', '/'))))
             {
                 await EnsureLifecycleCurrentAsync(lease, cancellationToken);
-                var removedIds = removed.Select(chunk => chunk.ChunkId).ToArray();
-                await writeIntents.StageVectorWritesAsync(sourceId, removed.First().FileId, removedIds, cancellationToken);
+                var removedIds = existing.Where(chunk => chunk.FileId == removed.FileId).Select(chunk => chunk.ChunkId).ToArray();
+                await writeIntents.StageVectorWritesAsync(sourceId, removed.FileId, removedIds, cancellationToken);
                 await EnsureLifecycleCurrentAsync(lease, cancellationToken);
-                await indexState.DeleteFileAsync(sourceId, removed.Key.Replace('/', Path.DirectorySeparatorChar), cancellationToken);
+                await indexState.DeleteFileAsync(sourceId, removed.RelativePath.Replace('/', Path.DirectorySeparatorChar), cancellationToken);
                 await EnsureLifecycleCurrentAsync(lease, cancellationToken);
                 await vectors.DeleteAsync(removedIds, cancellationToken);
                 await EnsureLifecycleCurrentAsync(lease, cancellationToken);

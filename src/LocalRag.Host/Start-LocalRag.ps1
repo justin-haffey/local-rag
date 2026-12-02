@@ -38,7 +38,7 @@ try {
             try { $value = [IO.File]::ReadAllText($secretPath).Trim(); if ($value.Length -ge 32) { return $value } } catch [IO.IOException] { }
             Start-Sleep -Milliseconds 50
         }
-        throw 'The shared credential file is incomplete. Close other Local RAG launchers and retry.'
+        throw 'The shared credential file is incomplete. Close other LocalGhost launchers and retry.'
     }
     function Test-HostLive {
         try { return (Invoke-WebRequest -Uri "$Endpoint/health/live" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { return $false }
@@ -49,7 +49,7 @@ try {
     $acquired = $false
     try {
         try { $acquired = $mutex.WaitOne([TimeSpan]::FromSeconds($TimeoutSeconds)) } catch [Threading.AbandonedMutexException] { $acquired = $true }
-        if (-not $acquired) { throw 'Another launcher is still starting Local RAG. Retry shortly.' }
+        if (-not $acquired) { throw 'Another launcher is still starting LocalGhost. Retry shortly.' }
         $token = Read-OrCreateSecret 'client-token' $env:LOCALRAG_MCP_TOKEN
         $managementToken = Read-OrCreateSecret 'management-token' $env:LOCALRAG_MANAGEMENT_TOKEN
         if (-not (Test-HostLive)) {
@@ -57,7 +57,7 @@ try {
                 $discovery = Get-Content -LiteralPath (Join-Path $DataDirectory 'installation.json') -Raw | ConvertFrom-Json
                 $HostExecutable = $discovery.hostExecutable
             }
-            if (-not [IO.File]::Exists($HostExecutable)) { throw 'Installed host executable was not found. Repair the Local RAG installation.' }
+            if (-not [IO.File]::Exists($HostExecutable)) { throw 'Installed host executable was not found. Repair the LocalGhost installation.' }
             $env:LocalRag__Authentication__Token = $token
             $env:LocalRag__Management__Enabled = 'true'
             $env:LocalRag__Management__Token = $managementToken
@@ -73,7 +73,7 @@ try {
             Start-Process -FilePath $HostExecutable -ArgumentList @('--urls', $Endpoint) -WorkingDirectory (Split-Path -Parent $HostExecutable) -WindowStyle Hidden -RedirectStandardOutput $startupLog -RedirectStandardError $startupErrors | Out-Null
             $deadline = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSeconds)
             while (-not (Test-HostLive)) {
-                if ([DateTimeOffset]::UtcNow -gt $deadline) { throw "Local RAG did not start. Inspect $startupErrors and $startupLog; check provider lock contention and installed assets." }
+                if ([DateTimeOffset]::UtcNow -gt $deadline) { throw "LocalGhost did not start. Inspect $startupErrors and $startupLog; check provider lock contention and installed assets." }
                 Start-Sleep -Milliseconds 300
             }
         }
@@ -86,8 +86,8 @@ try {
         }
     } finally { if ($acquired) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
 } catch {
-    $message = 'Local RAG startup failed: ' + $_.Exception.Message
-    if (-not $NoBrowser) { Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($message, 'Local RAG') | Out-Null }
+    $message = 'LocalGhost startup failed: ' + $_.Exception.Message
+    if (-not $NoBrowser) { Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($message, 'LocalGhost') | Out-Null }
     Write-Error $message
     exit 1
 }

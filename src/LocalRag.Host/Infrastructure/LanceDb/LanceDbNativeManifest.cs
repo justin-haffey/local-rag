@@ -44,7 +44,7 @@ internal sealed record LanceDbNativeManifest(
         if (!System.IO.File.Exists(manifestPath))
         {
             throw new LanceDbConfigurationException(
-                "The embedded LanceDB native manifest is missing. Repair the LocalRAG installation.");
+                "The embedded LanceDB native manifest is missing. Repair the LocalGhost installation.");
         }
 
         LanceDbNativeManifest manifest;
@@ -58,20 +58,20 @@ internal sealed record LanceDbNativeManifest(
         catch (Exception exception) when (exception is JsonException or IOException)
         {
             throw new LanceDbConfigurationException(
-                "The embedded LanceDB native manifest is invalid. Repair the LocalRAG installation.");
+                "The embedded LanceDB native manifest is invalid. Repair the LocalGhost installation.");
         }
 
         if (manifest.SchemaVersion != 1 || manifest.AbiVersion != SupportedAbi)
         {
             throw new LanceDbConfigurationException(
-                $"The embedded LanceDB ABI is incompatible (expected {SupportedAbi}, found {manifest.AbiVersion}). Repair the LocalRAG installation.");
+                $"The embedded LanceDB ABI is incompatible (expected {SupportedAbi}, found {manifest.AbiVersion}). Repair the LocalGhost installation.");
         }
 
         var expectedRid = OperatingSystem.IsWindows() && Environment.Is64BitProcess ? "win-x64" : string.Empty;
         if (!string.Equals(manifest.Rid, expectedRid, StringComparison.Ordinal))
         {
             throw new LanceDbConfigurationException(
-                "The embedded LanceDB native asset does not match this process. Repair the LocalRAG installation.");
+                "The embedded LanceDB native asset does not match this process. Repair the LocalGhost installation.");
         }
 
         if (!string.Equals(manifest.LibraryFile, "localrag_lancedb.dll", StringComparison.Ordinal) ||
@@ -93,7 +93,7 @@ internal sealed record LanceDbNativeManifest(
         if (!System.IO.File.Exists(fullPath))
         {
             throw new LanceDbConfigurationException(
-                "The embedded LanceDB native library is missing. Repair the LocalRAG installation.");
+                "The embedded LanceDB native library is missing. Repair the LocalGhost installation.");
         }
 
         var actualHash = Convert.ToHexString(SHA256.HashData(System.IO.File.ReadAllBytes(fullPath)));
@@ -102,7 +102,7 @@ internal sealed record LanceDbNativeManifest(
                 ParseExpectedHash(manifest.Sha256)))
         {
             throw new LanceDbConfigurationException(
-                "The embedded LanceDB native library failed integrity validation. Repair the LocalRAG installation.");
+                "The embedded LanceDB native library failed integrity validation. Repair the LocalGhost installation.");
         }
 
         return fullPath;

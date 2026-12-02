@@ -1,8 +1,8 @@
 {
   "name": "local-rag",
-  "displayName": "Local RAG",
-  "description": "Register local folders for private RAG indexing.",
-  "version": "0.2.0",
+  "displayName": "LocalGhost",
+  "description": "LocalGhost: local knowledge and project work for agentic AI workflows.",
+  "version": "0.2.1",
   "publisher": "ghostworx-llc",
   "engines": {
     "vscode": "^1.95.0"
@@ -30,83 +30,83 @@
       {
         "command": "localRag.markAsSource",
         "title": "Toggle RAG Source",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(database)"
       },
       {
         "command": "localRag.indexFolder",
         "title": "Index Folder",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(database)"
       },
       {
         "command": "localRag.toggleIndexing",
         "title": "Pause/Resume Indexing",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(sync)"
       },
       {
         "command": "localRag.refreshFolderIndex",
         "title": "Refresh Index",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(refresh)"
       },
       {
         "command": "localRag.showFolderStatus",
         "title": "View Status",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(info)"
       },
       {
         "command": "localRag.search",
         "title": "Search",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "icon": "$(search)"
       },
       {
         "command": "localRag.openSearchResult",
-        "title": "Local RAG: Open Search Result"
+        "title": "LocalGhost: Open Search Result"
       },
       {
         "command": "localRag.copySearchContext",
-        "title": "Local RAG: Copy Search Context"
+        "title": "LocalGhost: Copy Search Context"
       },
       {
         "command": "localRag.removeSource",
-        "title": "Local RAG: Remove Source"
+        "title": "LocalGhost: Remove Source"
       },
       {
         "command": "localRag.reindexSource",
-        "title": "Local RAG: Reindex Source"
+        "title": "LocalGhost: Reindex Source"
       },
       {
         "command": "localRag.showSourceStatus",
-        "title": "Local RAG: Show Source Status"
+        "title": "LocalGhost: Show Source Status"
       },
       {
         "command": "localRag.openProjectConfiguration",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "title": "Open Project Configuration"
       },
       {
         "command": "localRag.useKnowledgeBase",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "title": "Use Knowledge Base in This Project"
       },
       {
         "command": "localRag.removeProjectReference",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "title": "Remove from Project Configuration"
       },
       {
         "command": "localRag.editKnowledgeBase",
-        "category": "Local RAG",
+        "category": "LocalGhost",
         "title": "Edit Knowledge Base"
       },
       {
         "command": "localRag.openManager",
-        "title": "Open Manager",
-        "category": "Local RAG",
+        "title": "Open Workbench",
+        "category": "LocalGhost",
         "icon": "$(browser)"
       }
     ],
@@ -164,24 +164,24 @@
     "submenus": [
       {
         "id": "localRag.explorer",
-        "label": "Local RAG"
+        "label": "LocalGhost"
       }
     ],
     "views": {
       "explorer": [
         {
           "id": "localRag.main",
-          "name": "LOCAL RAG"
+          "name": "LocalGhost Search"
         }
       ]
     },
     "configuration": {
-      "title": "Local RAG",
+      "title": "LocalGhost",
       "properties": {
         "localRag.backendEndpoint": {
           "type": "string",
           "default": "http://127.0.0.1:5198",
-          "description": "Loopback endpoint used by the extension-managed Local RAG backend."
+          "description": "Loopback endpoint used by the extension-managed LocalGhost backend."
         },
         "localRag.weaviateEndpoint": {
           "type": "string",

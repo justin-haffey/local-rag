@@ -23,7 +23,7 @@ public sealed class RagManagementMcpTools(ILocalRagManagementService management)
         CancellationToken cancellationToken = default) =>
         management.RemoveAsync(folderPath, confirmationToken, PrincipalId, cancellationToken);
 
-    [McpServerTool(Name = "rag_reset"), Description("Prepare or confirm an irreversible reset of Local RAG state and its owned vector collection.")]
+    [McpServerTool(Name = "rag_reset"), Description("Prepare or confirm an irreversible reset of LocalGhost state and its owned vector collection.")]
     public Task<ManagementResult> RagReset(
         [Description("One-use confirmation token returned by the prepare call.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default) =>

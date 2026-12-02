@@ -25,8 +25,10 @@ public sealed class LanceDbReconciliationLiveIntegrationTests
         Directory.CreateDirectory(sourceRoot);
         using var onnx = new BgeOnnxEmbeddingService(Options.Create(new LocalRagOptions()));
         SourceWatcherRegistry? watchers = null;
+        var succeeded = false;
         try
         {
+            await WorkIndexTests.GitAsync(root, "init");
             var options = Options.Create(new LocalRagOptions
             {
                 DataDirectory = Path.Combine(root, "data"),
@@ -182,12 +184,27 @@ public sealed class LanceDbReconciliationLiveIntegrationTests
             Assert.Equal(ReconciliationState.Clean, finalState.State);
             Assert.Equal(finalState.DesiredGeneration, finalState.CompletedGeneration);
             Assert.Equal(SourceStatus.Ready, (await sources.GetAsync(source.SourceId, CancellationToken.None))?.Status);
+            succeeded = true;
+        }
+        catch (Exception exception)
+        {
+            var chain = new List<object>();
+            for (Exception? current = exception; current is not null; current = current.InnerException)
+                chain.Add(new { type = current.GetType().FullName, message = current.Message[..Math.Min(current.Message.Length, 8192)], status = current is LanceDbNativeException native ? (int?)native.Status : null });
+            var nativeManifest = Environment.GetEnvironmentVariable("LOCALRAG_LANCEDB_NATIVE_MANIFEST");
+            await File.WriteAllTextAsync(Path.Combine(root, "failure-diagnostics.json"), System.Text.Json.JsonSerializer.Serialize(new
+            {
+                root, sourceRoot, vectorPath = Path.Combine(root, "vectors"), vectorPathLength = Path.Combine(root, "vectors").Length,
+                nativeManifest, nativeManifestSha256 = nativeManifest is not null && File.Exists(nativeManifest) ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(nativeManifest))) : null,
+                exceptions = chain, capturedUtc = DateTimeOffset.UtcNow, retained = true
+            }));
+            throw;
         }
         finally
         {
             watchers?.Dispose();
             SqliteConnection.ClearAllPools();
-            Directory.Delete(root, recursive: true);
+            if (succeeded) Directory.Delete(root, recursive: true);
         }
     }
 

@@ -121,7 +121,7 @@ test("invalid settings are rejected and missing installation discovery is action
         assert.equal(await readInstallationManifest(settingsPath), undefined);
         await assert.rejects(
             resolveInstallerConfiguration(configuration(undefined), root),
-            /Repair or reinstall Local RAG/
+            /Repair or reinstall LocalGhost/
         );
     } finally {
         await fs.rm(root, { recursive: true, force: true });

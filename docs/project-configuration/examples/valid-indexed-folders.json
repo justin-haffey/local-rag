@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "solution": {
+    "name": "Customer Portal",
+    "description": "Index plans and documentation only."
+  },
+  "instanceId": "5b91d028-3978-4f40-8b78-b15dbecfb41b",
+  "knowledgeBases": [],
+  "indexedFolders": [
+    "docs",
+    ".swe"
+  ]
+}

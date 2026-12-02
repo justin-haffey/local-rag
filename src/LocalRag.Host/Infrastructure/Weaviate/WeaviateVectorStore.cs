@@ -44,7 +44,7 @@ public sealed class WeaviateVectorStore(
     ];
 
     public string ResetTarget => $"weaviate:{_options.Collection}";
-    public string ResetDescription => "the owned Local RAG Weaviate collection";
+    public string ResetDescription => "the owned LocalGhost Weaviate collection";
 
     public async Task EnsureReadyAsync(CancellationToken cancellationToken)
     {
@@ -85,7 +85,7 @@ public sealed class WeaviateVectorStore(
     {
         if (!await VerifyOwnershipAsync(ownershipId, cancellationToken))
         {
-            throw new InvalidOperationException("The configured collection is not owned by this Local RAG installation.");
+            throw new InvalidOperationException("The configured collection is not owned by this LocalGhost installation.");
         }
 
         using var delete = await client.DeleteAsync(
@@ -113,7 +113,7 @@ public sealed class WeaviateVectorStore(
         if (!document.RootElement.TryGetProperty("description", out var description) ||
             !string.Equals(description.GetString(), OwnershipMarkerPrefix + ownershipId, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("The configured collection is not owned by this Local RAG installation.");
+            throw new InvalidOperationException("The configured collection is not owned by this LocalGhost installation.");
         }
 
         using var delete = await client.DeleteAsync(

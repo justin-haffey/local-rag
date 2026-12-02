@@ -27,7 +27,7 @@ const transientFileErrors = new Set(["EACCES", "EPERM", "EBUSY", "ENOENT"]);
 export async function sharedHostToken(dataDirectory: string, previousToken?: string, storage: SharedTokenStorage = localStorage): Promise<string> {
     const tokenPath = path.join(dataDirectory, "client-token");
     const candidate = previousToken?.trim() || crypto.randomBytes(32).toString("base64url");
-    if (!validToken(candidate)) throw new Error("The stored Local RAG credential is invalid. Repair the installation before connecting.");
+    if (!validToken(candidate)) throw new Error("The stored LocalGhost credential is invalid. Repair the installation before connecting.");
     let lastAccessError: unknown;
     // FileShare.None in the Windows launcher can deny both CreateNew and ReadAllText.
     // Retry the complete operation: a failed exclusive create never replaces the winner.
@@ -45,6 +45,6 @@ export async function sharedHostToken(dataDirectory: string, previousToken?: str
         }
         if (attempt < 19) await storage.pause(50);
     }
-    if (lastAccessError) throw new Error("Shared Local RAG credential is locked or access is denied. Close other launchers and retry; if access remains denied, check this account's permissions to the Local RAG data directory or repair the installation.", { cause: lastAccessError });
-    throw new Error("Shared Local RAG credential is incomplete or invalid. Repair the installation before connecting.");
+    if (lastAccessError) throw new Error("Shared LocalGhost credential is locked or access is denied. Close other launchers and retry; if access remains denied, check this account's permissions to the LocalGhost data directory or repair the installation.", { cause: lastAccessError });
+    throw new Error("Shared LocalGhost credential is incomplete or invalid. Repair the installation before connecting.");
 }

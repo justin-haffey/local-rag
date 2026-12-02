@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LocalGhost work conventions",
+  "description": "Editor validation for .localrag-work.json. Runtime also rejects duplicate keys, symbolic links, and files larger than 64 KiB. Associate this schema in your editor; the configuration itself does not accept a $schema property.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "checklistInclude": { "$ref": "#/$defs/filePatterns", "description": "Files supplying project work. Omitted/null means all eligible Markdown; [] means none. Basenames match at any depth; paths are source-relative, with * within segments and ** as a whole recursive segment." },
+    "checklistExclude": { "$ref": "#/$defs/filePatterns", "description": "Exclude matching files from project work; exclusions win over includes. Omitted/null/[] excludes nothing." },
+    "useDefaultFilenameKinds": { "type": "boolean", "default": true, "description": "Use built-in filename categories after custom rules. If false, unmatched files are documents; front-matter kind always takes precedence." },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Required configuration format version."
+    },
+    "workspaceType": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S",
+      "default": "general",
+      "description": "A nonblank workspace label, such as software, creative, operations, or a custom value."
+    },
+    "filenameKinds": {
+      "type": ["object", "null"],
+      "maxProperties": 100,
+      "description": "Optional basename patterns mapped to kinds. First matching pattern wins, ignoring case; explicit Markdown front-matter kind takes precedence.",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "allOf": [
+          { "pattern": "\\S" },
+          { "pattern": "^[^/\\\\:]+$" }
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "pattern": "\\S"
+      }
+    }
+  },
+  "$defs": {
+    "filePatterns": {
+      "type": ["array", "null"], "maxItems": 100, "uniqueItems": true,
+      "items": {
+        "type": "string", "minLength": 1, "maxLength": 512,
+        "pattern": "^(?!.*[\\\\:<>|\"\\[\\]\\u0000-\\u001F])(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)(?!\\s)(?!.*\\s$).*(?<!/)$"
+      },
+      "description": "Runtime also rejects case-insensitive duplicate patterns and ** unless it is an entire path segment. No regex input; glob matching ignores case."
+    }
+  }
+}

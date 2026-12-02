@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$VsixPath,
     [Parameter(Mandatory)][string]$ModelDirectory,
     [Parameter(Mandatory)][string]$TestRoot,
-    [string]$Version = '0.2.0',
+    [string]$Version = '0.2.1',
     [string]$WeaviateEndpoint = 'http://127.0.0.1:18080',
     [string]$IsccPath = (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
 )
@@ -61,9 +61,9 @@ try {
     $setup = Join-Path $output "LocalRag-Setup-$Version.exe"
     $data = Join-Path $root 'data'
     $settingsPath = Join-Path $data 'install-settings.json'
-    Invoke-SetupCase -Name 'fresh-missing-provider-refused' -Extra @() -Success $false
+    Invoke-SetupCase -Name 'fresh-invalid-provider-refused' -Extra @('/PROVIDER=invalid') -Success $false
     if (Test-Path -LiteralPath $settingsPath) { throw 'Refused fresh setup wrote provider settings.' }
-    Invoke-SetupCase -Name 'fresh-lancedb' -Extra @('/PROVIDER=LanceDb') -Success $true
+    Invoke-SetupCase -Name 'fresh-default-lancedb' -Extra @() -Success $true
     $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
     if ($settings.schemaVersion -ne 2 -or $settings.provider -ne 'LanceDb' -or -not $settings.lanceDb.path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Fresh LanceDB provider settings do not use the isolated root.' }
     $discoveryPath = Join-Path $data 'installation.json'

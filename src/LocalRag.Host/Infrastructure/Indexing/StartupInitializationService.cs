@@ -120,12 +120,12 @@ public sealed partial class StartupInitializationService(
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Local RAG state initialized.")]
+    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "LocalGhost state initialized.")]
     private static partial void LogInitialized(ILogger logger);
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Could not remove stale source {SourceId}; cleanup will be retried.")]
     private static partial void LogMissingSourceCleanupFailed(ILogger logger, string sourceId);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Local RAG reset recovery is required; indexing startup is suspended.")]
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "LocalGhost reset recovery is required; indexing startup is suspended.")]
     private static partial void LogResetRecoveryRequired(ILogger logger);
 }

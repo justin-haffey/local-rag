@@ -8,7 +8,7 @@ public sealed class PlainTextContentExtractor : IContentExtractor
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".cs", ".csproj", ".sln", ".props", ".targets", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".java",
-        ".md", ".txt", ".json", ".yml", ".yaml", ".toml", ".xml", ".config", ".sql", ".ps1", ".sh", ".bat", ".cmd"
+        ".md", ".markdown", ".txt", ".json", ".yml", ".yaml", ".toml", ".xml", ".config", ".sql", ".ps1", ".sh", ".bat", ".cmd"
     };
 
     public bool Supports(string path) =>

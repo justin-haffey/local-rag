@@ -35,7 +35,7 @@ public sealed class ReconciliationScheduler(
         var operational = maintenance?.TryAcquireOperational(cancellationToken);
         if (maintenance is not null && operational is null)
         {
-            throw new InvalidOperationException("Local RAG maintenance is in progress.");
+            throw new InvalidOperationException("LocalGhost maintenance is in progress.");
         }
         await using var _ = operational;
         var effectiveToken = operational?.CancellationToken ?? cancellationToken;

@@ -1,8 +1,7 @@
 {
   "LocalRag": {
-    "Weaviate": {
-      "Endpoint": "http://127.0.0.1:8080",
-      "ApiKey": null
+    "VectorStore": {
+      "Provider": "LanceDb"
     },
     "Embedding": {
       "ModelDirectory": "C:\\LocalRag\\models\\bge-small-en-v1.5"

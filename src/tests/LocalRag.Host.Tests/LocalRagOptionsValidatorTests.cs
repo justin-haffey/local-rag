@@ -131,11 +131,11 @@ public sealed class LocalRagOptionsValidatorTests
     }
 
     [Fact]
-    public void DefaultProviderIsWeaviateForSchemaV1Compatibility()
+    public void DefaultProviderIsLanceDb()
     {
         var options = new LocalRagOptions();
 
-        Assert.Equal(VectorStoreProvider.Weaviate, options.VectorStore.Provider);
+        Assert.Equal(VectorStoreProvider.LanceDb, options.VectorStore.Provider);
         Assert.True(new LocalRagOptionsValidator().Validate(null, options).Succeeded);
     }
 
@@ -155,32 +155,30 @@ public sealed class LocalRagOptionsValidatorTests
 
         new LocalRagOptionsCompatibilityPostConfigure(configuration).PostConfigure(null, options);
 
+        Assert.Equal(VectorStoreProvider.Weaviate, options.VectorStore.Provider);
         Assert.Equal("http://127.0.0.1:9090", options.VectorStore.Weaviate.Endpoint);
         Assert.Equal("Legacy", options.VectorStore.Weaviate.Collection);
     }
 
-    [Fact]
-    public void SchemaV2WeaviateSettingsTakePrecedenceOverLegacySettings()
+    [Theory]
+    [InlineData(null, VectorStoreProvider.Weaviate)]
+    [InlineData("LanceDb", VectorStoreProvider.LanceDb)]
+    public void SchemaV2WeaviateSettingsTakePrecedenceOverLegacySettings(string? provider, VectorStoreProvider expected)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["LocalRag:VectorStore:Provider"] = provider,
                 ["LocalRag:VectorStore:Weaviate:Endpoint"] = "http://127.0.0.1:7070",
+                ["LocalRag:VectorStore:Weaviate:Collection"] = "Current",
                 ["LocalRag:Weaviate:Endpoint"] = "http://127.0.0.1:9090"
             })
             .Build();
-        var options = new LocalRagOptions
-        {
-            VectorStore = new VectorStoreOptions
-            {
-                Provider = VectorStoreProvider.Weaviate,
-                Weaviate = new WeaviateOptions { Endpoint = "http://127.0.0.1:7070", Collection = "Current" }
-            },
-            Weaviate = new WeaviateOptions { Endpoint = "http://127.0.0.1:9090", Collection = "Legacy" }
-        };
+        var options = configuration.GetRequiredSection("LocalRag").Get<LocalRagOptions>()!;
 
         new LocalRagOptionsCompatibilityPostConfigure(configuration).PostConfigure(null, options);
 
+        Assert.Equal(expected, options.VectorStore.Provider);
         Assert.Equal("http://127.0.0.1:7070", options.VectorStore.Weaviate.Endpoint);
         Assert.Equal("Current", options.VectorStore.Weaviate.Collection);
     }

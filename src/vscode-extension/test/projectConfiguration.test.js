@@ -130,3 +130,14 @@ test('real browser-exported config round-trips through hand-author and extension
   assert.equal(host.state.content.slice(0,host.state.content.indexOf('"knowledgeBases"')),browserText.slice(0,browserText.indexOf('"knowledgeBases"')));
   assert.throws(()=>selectedSourceIds(browser,browser.instanceId,[]),/Unknown\/deleted/);
 });
+
+
+test('version two keeps declared folders through reference edits and requires host scope resolution', () => {
+  const value = {...config(['global']), schemaVersion:2,indexedFolders:['docs','.swe']};
+  const parsed=parseProjectConfiguration(JSON.stringify(value));
+  assert.deepEqual(parsed.indexedFolders,['docs','.swe']);
+  assert.deepEqual(parseProjectConfiguration(editProjectReference(JSON.stringify(value),'global-two')).indexedFolders,['docs','.swe']);
+  assert.throws(()=>selectedSourceIds(parsed,instanceId,['global']),/host/);
+  for (const indexedFolders of [null,['.'],['../docs'],['docs','DOCS'],['docs','docs/plans'],['C:/docs'],['CON'],Array(65).fill('x')]) assert.throws(()=>parseProjectConfiguration(JSON.stringify({...value,indexedFolders})));
+  assert.deepEqual(parseProjectConfiguration(JSON.stringify({...value,indexedFolders:[]})).indexedFolders,[]);
+});

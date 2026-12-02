@@ -1,6 +1,8 @@
-# Local RAG
+# LocalGhost
 
-**Quickly RAG-ify any project folder.** Local RAG indexes local folders with a fast local **ONNX embedding model** and stores searchable chunks in either embedded **LanceDB** or an external local **Weaviate** instance.
+**Local knowledge and project work for agentic AI.** LocalGhost indexes local folders with a fast local **ONNX embedding model** and stores searchable chunks in either embedded **LanceDB** or an external local **Weaviate** instance. Its LanceDB work add-on turns Markdown lists, tasks and project metadata into a shared Workbench for software, creative and operations workflows.
+
+LocalGhost is the application name formerly displayed as Local RAG. Existing technical identifiers remain compatible: `.localrag.json`, `.localrag-work.json`, `LocalRag.Host`, environment/configuration keys, data directories, VS Code extension/command IDs, installer identity and MCP tool names are unchanged. This source branding update does not rename or reinstall an already installed host; older deployment evidence below retains its original version boundary.
 
 ## Introduction
 
@@ -12,12 +14,16 @@ The hosted C# Model Context Protocol (MCP) server exposes read-only retrieval to
 
 The Windows host supports local BGE ONNX embeddings and selects one vector store: embedded LanceDB or external Weaviate. Durable reconciliation, bounded processing, file-policy exclusions, path redaction, and local authentication support workstation use. Search defaults to registered sources when source IDs are omitted; clients do not have independent source grants. See the current status report for implementation and verification boundaries.
 
+## Workbench and Smart Markdown
+
+The [Workbench](docs/workbench/README.md) brings work overview, Markdown tasks, search, knowledge bases, project configuration and system controls into one tabbed portal at `/workbench` (with `/manage` retained). The new work add-on supports embedded LanceDB and software, creative, operations or custom workspace conventions. It adds `work_get_overview`, `work_list_items` and `work_get_item` to read-only MCP; browser task checkboxes use guarded edits to their original Markdown files. See [FEATURE-011](.swe/features/011-smart-markdown-workbench/FEATURE.md) for implementation and acceptance status.
+
 ## Installation
 
 ### Components
 
 - **Windows Host App -** Hosts the Synchronization engine, MCP Server and ONNX embedding model runtime.
-- **VS Code Extension (VSIX) -** `Right-click → Local RAG` provides folder-scoped index, toggle, refresh, and status actions, while the **Local RAG Search** Explorer view provides safe in-editor retrieval.
+- **VS Code Extension (VSIX) -** `Right-click → LocalGhost` provides folder-scoped index, toggle, refresh, and status actions, while the **LocalGhost Search** Explorer view provides safe in-editor retrieval.
 - **Vector store -** Choose embedded LanceDB for an in-process, no-service database or connect to an externally managed local Weaviate endpoint.
 
 ### Prerequisites
@@ -36,21 +42,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-LocalRagEm
 
 ### Configuration
 
-Defaults are in [`src/LocalRag.Host/appsettings.json`](src/LocalRag.Host/appsettings.json). Set `LocalRag__VectorStore__Provider` to exactly `LanceDb` or `Weaviate`. LanceDB uses `LocalRag__VectorStore__LanceDb__Path`; Weaviate uses `LocalRag__VectorStore__Weaviate__Endpoint`. Legacy `LocalRag__Weaviate__*` settings remain compatible when no schema-v2 Weaviate section is supplied. Exactly one provider is active and there is no automatic fallback or cross-provider migration.
+Fresh installations and direct host launches default to embedded LanceDB. Upgrades retain the saved provider. Host settings are in [`src/LocalRag.Host/appsettings.json`](src/LocalRag.Host/appsettings.json). Set `LocalRag__VectorStore__Provider` to exactly `LanceDb` or `Weaviate`. LanceDB uses `LocalRag__VectorStore__LanceDb__Path`; Weaviate uses `LocalRag__VectorStore__Weaviate__Endpoint`. Legacy `LocalRag__Weaviate__*` settings remain compatible when no schema-v2 Weaviate section is supplied. Exactly one provider is active and there is no automatic fallback or cross-provider migration.
 
 Structural chunking is enabled by default for C#, TypeScript/JavaScript, Python, Markdown, JSON, YAML, TOML, and the XML family (`.xml`, `.csproj`, `.props`, and `.targets`). Unsupported or malformed files use the mandatory generic line-preserving fallback. Every chunk records its kind, symbol/qualified symbol when available, structural locator, chunker ID/version, profile fingerprint, and exact line range. Both structural and generic chunks use the configured BERT WordPiece tokenizer as the final model-limit check.
 
 Changing adapter enablement, token settings, embedding/tokenizer identity, or a chunker version changes the canonical chunk-profile fingerprint. The next reconciliation performs a forced full-source reindex and keeps that source out of search and chunk retrieval until all new chunks and stale-vector deletions succeed. Restart and retry resume the durable transition; failure leaves the source degraded and query-invisible. To roll back to generic chunking, set `LocalRag__Chunking__EnabledAdapters` to an empty array in local configuration, restart the host, and reindex the source. Restore the approved adapter list to roll forward again.
 
-The backend requires `LocalRag__Authentication__Token`. The shared Windows launcher and extension use `LOCALRAG_MCP_TOKEN` when supplied, otherwise a per-user `client-token` file under the selected Local RAG data directory. Keep that file private. The launcher establishes a short-lived browser session using a one-use ticket; it never puts the long-lived bearer token in the URL. Manual host startup still requires an explicit token.
+The backend requires `LocalRag__Authentication__Token`. The shared Windows launcher and extension use `LOCALRAG_MCP_TOKEN` when supplied, otherwise a per-user `client-token` file under the selected LocalGhost data directory. Keep that file private. The launcher establishes a short-lived browser session using a one-use ticket; it never puts the long-lived bearer token in the URL. Manual host startup still requires an explicit token.
 
 ### Manager and explicit project configuration
 
-The Windows launcher `Start-LocalRag.ps1` starts or reuses the installed host and opens `/manage`; VS Code also contributes **Open Local RAG Manager**. Closing an editor window leaves the shared host running. Use Task Manager to stop `LocalRag.Host` when needed. The project owner accepted candidate 3's implementation and evidence on 2026-10-17 and authorized continued development; this did not grant distribution consent. Candidate 5 is the latest completed local installer/VSIX package. Its exact-payload isolated installer campaign passed 10/10 scenarios and all 209 build inputs were independently verified; see the [Candidate 5 report](reports/10-17-2026/evidence/P1-CANDIDATE5.md). Candidate 3/4 remain immutable historical packages with the subsequently discovered active-write defect; Candidate 5 contains the corrected journal and path diagnostics. At the Candidate 5 verification boundary an unattributed Docker backend was running while the owned Weaviate test container remained exited, so this does not establish Docker-off acceptance. The existing acceptance authorizes continued development; no repeat approval or signing gate is added. Normal-profile installed-launcher and paired desktop checks, R2.10 hosted CI execution, the four blocked Weaviate journal cases, and the final technical release decision remain open. A disposable profile or VM is a test-isolation method, not a new clean-OS or multi-machine product requirement. Microsoft redistribution entitlement remains unconfirmed for external distribution; it does not block local development.
+The Windows launcher `Start-LocalRag.ps1` starts or reuses the installed host and opens `/manage`; VS Code also contributes **LocalGhost: Open Workbench**. Closing an editor window leaves the shared host running. Use Task Manager to stop `LocalRag.Host` when needed. The project owner accepted candidate 3's implementation and evidence on 2026-10-17 and authorized continued development; this did not grant distribution consent. Candidate 5 is the latest completed local installer/VSIX package. Its exact-payload isolated installer campaign passed 10/10 scenarios and all 209 build inputs were independently verified; see the [Candidate 5 report](reports/10-17-2026/evidence/P1-CANDIDATE5.md). Candidate 3/4 remain immutable historical packages with the subsequently discovered active-write defect; Candidate 5 contains the corrected journal and path diagnostics. At the Candidate 5 verification boundary an unattributed Docker backend was running while the owned Weaviate test container remained exited, so this does not establish Docker-off acceptance. The existing acceptance authorizes continued development; no repeat approval or signing gate is added. Normal-profile installed-launcher and paired desktop checks, R2.10 hosted CI execution, the four blocked Weaviate journal cases, and the final technical release decision remain open. A disposable profile or VM is a test-isolation method, not a new clean-OS or multi-machine product requirement. Microsoft redistribution entitlement remains unconfirmed for external distribution; it does not block local development.
 
 One registered folder is one knowledge base. Give it a name, description and local/global intent. Local scope associates it with an explicitly chosen project; neither scope is an access-control boundary. Metadata edits retain the source ID and do not re-embed content. Pause preserves the index but excludes it from search across restarts. Resume reconciles changes before restoring search visibility. Removal is a separate confirmed operation and preserves original files.
 
-Use the manager or editor to author one explicitly chosen `.localrag.json`. It stores the solution name/description, catalog instance ID and exact selected source IDs. The source folder may be outside that project. Invalid, missing, empty, wrong-instance or stale-source configurations never broaden config-aware searches. Legacy API calls that omit source IDs retain broad search; explicit empty IDs do not. Lexical queries do not require query embeddings, although indexing and vector/hybrid queries still require the model. See the [schema, examples and agent instructions](docs/project-configuration/README.md).
+Use the manager or editor to author one explicitly chosen `.localrag.json`. Version one stores the solution name/description, catalog instance ID and exact selected source IDs. Version two adds project-relative indexedFolders, with explicit Preview/Apply controls in the Project tab and optional global source references. A project can therefore index only docs and .swe while remaining one dashboard project. The source folder may be outside that project. Invalid, missing, empty, wrong-instance or stale-source configurations never broaden config-aware searches. Legacy API calls that omit source IDs retain broad search; explicit empty IDs do not. Lexical queries do not require query embeddings, although indexing and vector/hybrid queries still require the model. See the [schema, examples and agent instructions](docs/project-configuration/README.md).
 
 ### Automatic reconciliation and recovery
 
@@ -71,7 +77,7 @@ Environment-variable overrides use the normal double-underscore form, for exampl
 
 Authenticated REST source responses and the `rag_list_sources` / `rag_get_source_status` MCP tools include an additive `recovery` object. `Clean` means the completed generation has caught up, `Queued` means durable work is waiting or backing off, `Running` is displayed as **Recovering** by the VS Code extension, and `Degraded` means automatic recovery needs attention. Status includes bounded causes, generation watermarks, safe failure codes/summaries, timestamps, and changed/deleted/unchanged counts. It does not expose source roots, relative paths, file content, lease identifiers, stack traces, or raw exception messages.
 
-For a degraded source, first verify that its registered folder, selected vector store, and local model assets are available. For LanceDB, check that the configured path is writable, the packaged native manifest/DLL are intact, and another host does not own the path. Then select the Local RAG status item in VS Code and choose **Queue recovery**, or call `POST /api/v1/sources/{sourceId}/reindex`. Do not edit SQLite recovery tables or delete vector data manually.
+For a degraded source, first verify that its registered folder, selected vector store, and local model assets are available. For LanceDB, check that the configured path is writable, the packaged native manifest/DLL are intact, and another host does not own the path. Then select the LocalGhost status item in VS Code and choose **Queue recovery**, or call `POST /api/v1/sources/{sourceId}/reindex`. Do not edit SQLite recovery tables or delete vector data manually.
 
 Current host sources durably journal vector IDs before provider mutations and recover interrupted file writes before reconciliation completes. This does not discover orphan vectors left by older, unjournaled host versions. For that historical case, preserve metadata, remove and re-register the folder, wait for Ready, and update explicit project memberships for the new source ID; original source files remain intact. See the [active-write recovery limits](reports/10-17-2026/evidence/P3-ACTIVE-WRITE-RECOVERY.md).
 
@@ -95,7 +101,7 @@ When `LOCALRAG_MCP_TOKEN` is available, the extension uses it to launch the back
 
 The separate `local-rag-mgmt` plugin provides explicitly invoked `rag-index`, `rag-remove-index`, and `rag-reset` skills through `/management/mcp`. Management is disabled by default. To enable it, configure `LocalRag__Management__Enabled=true` and set a high-entropy `LocalRag__Management__Token` that is different from the standard token; expose the same value to the plugin as `LOCALRAG_MANAGEMENT_TOKEN`.
 
-Removal and reset use a two-call confirmation flow. Reset irreversibly recreates only the configured Local RAG SQLite database and the selected ownership-verified vector target: the LocalRAG LanceDB table or the loopback Weaviate collection. Source folders, models, configuration, unrelated LanceDB tables, and unrelated Weaviate collections are preserved. If reset fails after destructive work begins, `/health/ready` remains unhealthy and `reset-state.json` remains in the configured data directory.
+Removal and reset use a two-call confirmation flow. Reset irreversibly recreates only the configured LocalGhost SQLite database and the selected ownership-verified vector target: the LocalGhost LanceDB table or the loopback Weaviate collection. Source folders, models, configuration, unrelated LanceDB tables, and unrelated Weaviate collections are preserved. If reset fails after destructive work begins, `/health/ready` remains unhealthy and `reset-state.json` remains in the configured data directory.
 
 ### Build and Run
 
@@ -103,7 +109,7 @@ Removal and reset use a two-call confirmation flow. Reset irreversibly recreates
 dotnet restore LocalRag.sln
 dotnet test LocalRag.sln
 pwsh ./scripts/Publish-Backend.ps1
-Set-Location vscode-extension
+Set-Location src/vscode-extension
 npm install
 npm run compile
 ```
@@ -116,7 +122,7 @@ From the repository root, run:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Package-VsCodeExtension.ps1
 ```
 
-The script restores extension dependencies, publishes the Windows x64 backend, compiles and validates the extension, creates `artifacts\local-rag-0.1.0.vsix`, installs it with the VS Code CLI, and verifies `starlinx-llc.local-rag@0.1.0`. Use `-SkipInstall` to create the VSIX without installing it.
+The script restores extension dependencies, compiles and tests the extension, packages the VSIX, and installs `ghostworx-llc.local-rag` with the VS Code CLI. Build the standalone Windows host and installer with `scripts/Build-Installer.ps1`. Use `-SkipInstall` to create the VSIX without installing it.
 
 To require real local inference during test execution, set `LOCALRAG_ONNX_TESTS=1`. To run live Weaviate integration tests, set `WEAVIATE_TEST_ENDPOINT=http://127.0.0.1:8080`. FEATURE-01's paired 32-query retrieval evaluation additionally uses `LOCALRAG_STRUCTURAL_EVAL=1` and can write its machine-readable evidence to `LOCALRAG_EVALUATION_REPORT`.
 
@@ -126,8 +132,8 @@ The extension manages only the packaged backend process. It does not manage Weav
 
 ### Developer Experience
 
-* **VS Code Integration.** `Right-click → Local RAG` provides **Index Folder**, **Toggle Indexing**, **Refresh Index**, and **Source Status** for the selected folder. Toggle removal requires confirmation and never targets another folder.
-* **In-Editor Search.** Open **Local RAG Search** in the Explorer, run **Local RAG: Search**, choose sources plus Hybrid/Lexical/Vector mode and optional language/path filters, then open a result at its line or copy bounded context with provenance. Navigation stays within the matching real workspace path.
+* **VS Code Integration.** `Right-click → LocalGhost` provides **Index Folder**, **Toggle Indexing**, **Refresh Index**, and **Source Status** for the selected folder. Toggle removal requires confirmation and never targets another folder.
+* **In-Editor Search.** Open **LocalGhost Search** in the Explorer, run **LocalGhost: Search**, choose sources plus Hybrid/Lexical/Vector mode and optional language/path filters, then open a result at its line or copy bounded context with provenance. Navigation stays within the matching real workspace path.
 * **Client Surfaces.** Use the VS Code extension, REST API, or MCP retrieval endpoint. The repository does not include a standalone CLI product.
 * **Shared Retrieval Services.** REST and MCP expose matching source IDs, modes, language/path filters, limits and hybrid weighting through shared application services.
 

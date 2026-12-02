@@ -131,7 +131,7 @@ test("context copy validates provenance and applies its character bound", () => 
     assert.equal(boundedContextText(context, { ...selected, sourceId: "other" }, 12), undefined);
     assert.equal(
         boundedContextText(context, selected, 12),
-        "src/feature.ts:4-8\n\nabcdefghijkl\n\n[Context truncated by Local RAG]");
+        "src/feature.ts:4-8\n\nabcdefghijkl\n\n[Context truncated by LocalGhost]");
 });
 
 test('retrying a degraded resume preserves Running intent and uses resume instead of pausing it', async () => {

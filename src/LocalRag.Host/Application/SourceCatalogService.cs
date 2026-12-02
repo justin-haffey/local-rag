@@ -1,5 +1,6 @@
 using LocalRag.Domain;
 using LocalRag.Infrastructure.Sqlite;
+using LocalRag.Infrastructure.Indexing;
 
 namespace LocalRag.Application;
 
@@ -9,9 +10,10 @@ public sealed record CatalogRegistration(string RootPath, string Name, string De
 public sealed record CatalogRegistrationResult(SourceRecord Source, bool AlreadyRegistered);
 
 /// <summary>Provider-neutral metadata operations. Metadata edits never enter the indexing pipeline.</summary>
-public sealed class SourceCatalogService(SqliteSourceRegistry sources, IIndexCoordinator coordinator) : IDisposable
+public sealed class SourceCatalogService(SqliteSourceRegistry sources, IIndexCoordinator coordinator, SourceOperationGate? operationGate = null) : IDisposable
 {
     private readonly SemaphoreSlim _registrations = new(1, 1);
+    private readonly SourceOperationGate _operationGate = operationGate ?? new();
     public void Dispose() => _registrations.Dispose();
 
     public async Task<CatalogRegistrationResult> RegisterAsync(CatalogRegistration request, CancellationToken cancellationToken)
@@ -37,16 +39,22 @@ public sealed class SourceCatalogService(SqliteSourceRegistry sources, IIndexCoo
                 source.CanonicalRootPath.Equals(canonical, StringComparison.OrdinalIgnoreCase));
             if (existing is not null) return new(existing, true);
             var source = await sources.RegisterCatalogAsync(canonical, metadata.Name, metadata.Description, metadata.Scope, metadata.OwningProjectRoot, cancellationToken);
-            await coordinator.QueueInitialIndexAsync(source.SourceId, cancellationToken);
+            try { await coordinator.QueueInitialIndexAsync(source.SourceId, cancellationToken); }
+            catch
+            {
+                await sources.SetStatusAsync(source.SourceId, SourceStatus.Failed, "Initial indexing could not be queued. Retry through Resume or project Apply.", CancellationToken.None);
+                throw;
+            }
             return new(source, false);
         }
         finally { _registrations.Release(); }
     }
 
-    public Task<SourceRecord> UpdateAsync(string sourceId, SourceMetadataUpdate request, CancellationToken cancellationToken)
+    public async Task<SourceRecord> UpdateAsync(string sourceId, SourceMetadataUpdate request, CancellationToken cancellationToken)
     {
         var value = Validate(request);
-        return sources.UpdateMetadataAsync(sourceId, value.Name, value.Description, value.Scope, value.OwningProjectRoot, value.ExpectedRevision, cancellationToken);
+        await using var lease = await _operationGate.AcquireAsync(sourceId, cancellationToken);
+        return await sources.UpdateMetadataAsync(sourceId, value.Name, value.Description, value.Scope, value.OwningProjectRoot, value.ExpectedRevision, lease.CancellationToken);
     }
 
     public static SourceMetadataUpdate Validate(SourceMetadataUpdate request)

@@ -253,6 +253,7 @@ public sealed class ActiveWritePauseIntegrationTests
         internal static async Task<Fixture> CreateAsync(bool embedded)
         {
             var fixture = new Fixture(); Directory.CreateDirectory(fixture.SourceRoot);
+            await WorkIndexTests.GitAsync(fixture.Root, "init");
             fixture.Options = Microsoft.Extensions.Options.Options.Create(new LocalRagOptions
             {
                 DataDirectory = Path.Combine(fixture.Root, "data"),

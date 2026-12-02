@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace LocalRag.Infrastructure.Sqlite;
 
-public sealed class SqliteIndexStateStore(SqliteDatabase database, IOptions<LocalRagOptions> options) : IIndexStateStore, IVectorWriteIntentStore
+public sealed partial class SqliteIndexStateStore(SqliteDatabase database, IOptions<LocalRagOptions> options) : IIndexStateStore, IVectorWriteIntentStore
 {
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
@@ -86,6 +86,7 @@ public sealed class SqliteIndexStateStore(SqliteDatabase database, IOptions<Loca
         command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
         await command.ExecuteNonQueryAsync(cancellationToken);
         await MigrateChunkProvenanceAsync(connection, transaction, cancellationToken);
+        await InitializeWorkAsync(connection, transaction, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -111,7 +112,10 @@ public sealed class SqliteIndexStateStore(SqliteDatabase database, IOptions<Loca
         return chunks;
     }
 
-    public async Task SaveFileAndChunksAsync(IndexedFile file, IReadOnlyList<ChunkRecord> chunks, CancellationToken cancellationToken)
+    public Task SaveFileAndChunksAsync(IndexedFile file, IReadOnlyList<ChunkRecord> chunks, CancellationToken cancellationToken) =>
+        SaveFileAndWorkAsync(file, chunks, null, cancellationToken);
+
+    public async Task SaveFileAndWorkAsync(IndexedFile file, IReadOnlyList<ChunkRecord> chunks, WorkDocument? work, CancellationToken cancellationToken)
     {
         ChunkRecordValidation.Validate(
             file,
@@ -168,6 +172,7 @@ public sealed class SqliteIndexStateStore(SqliteDatabase database, IOptions<Loca
             await clear.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        await ReplaceWorkAsync(connection, transaction, file.FileId, work, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -224,7 +229,7 @@ public sealed class SqliteIndexStateStore(SqliteDatabase database, IOptions<Loca
         command.CommandText = "SELECT Version FROM SchemaVersions WHERE Name='vector-write-intents';";
         var version = await command.ExecuteScalarAsync(cancellationToken);
         if (version is not null && Convert.ToInt64(version, System.Globalization.CultureInfo.InvariantCulture) != 1)
-            throw new InvalidOperationException("The vector-write-intent schema version is unsupported. Use a compatible Local RAG host.");
+            throw new InvalidOperationException("The vector-write-intent schema version is unsupported. Use a compatible LocalGhost host.");
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS PendingVectorWrites (
               SourceId TEXT NOT NULL REFERENCES Sources(SourceId) ON DELETE CASCADE,

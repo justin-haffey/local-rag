@@ -19,8 +19,8 @@ function Invoke-LocalRagExtensionMigration {
         [string]$ExtensionsDirectory
     )
     if (-not (Test-Path -LiteralPath $CodeCommand -PathType Leaf)) { throw 'VS Code command-line launcher is unavailable.' }
-    if (-not (Test-Path -LiteralPath $VsixPath -PathType Leaf)) { throw 'Local RAG VSIX is unavailable.' }
-    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a three-part Local RAG extension version.' }
+    if (-not (Test-Path -LiteralPath $VsixPath -PathType Leaf)) { throw 'LocalGhost VSIX is unavailable.' }
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a three-part LocalGhost extension version.' }
     if ([string]::IsNullOrWhiteSpace($UserDataDirectory) -ne [string]::IsNullOrWhiteSpace($ExtensionsDirectory)) { throw 'Both isolated VS Code directories are required together.' }
     $scope = @()
     if ($UserDataDirectory) { $scope = @('--user-data-dir', $UserDataDirectory, '--extensions-dir', $ExtensionsDirectory) }
@@ -30,10 +30,10 @@ function Invoke-LocalRagExtensionMigration {
     $archive = [IO.Compression.ZipFile]::OpenRead($VsixPath)
     try {
         $entry = $archive.GetEntry('extension/package.json')
-        if ($null -eq $entry) { throw 'Local RAG VSIX package manifest is missing.' }
+        if ($null -eq $entry) { throw 'LocalGhost VSIX package manifest is missing.' }
         $reader = [IO.StreamReader]::new($entry.Open())
         try { $package = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-        if ("$($package.publisher).$($package.name)" -ne $currentId -or $package.version -ne $Version) { throw 'Local RAG VSIX identity/version does not match the requested migration.' }
+        if ("$($package.publisher).$($package.name)" -ne $currentId -or $package.version -ne $Version) { throw 'LocalGhost VSIX identity/version does not match the requested migration.' }
     } finally { $archive.Dispose() }
     function Invoke-Code([string[]]$CommandArguments) {
         # Windows PowerShell represents native stderr as ErrorRecord objects.

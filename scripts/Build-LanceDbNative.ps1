@@ -62,7 +62,9 @@ $environmentLines = & $env:ComSpec /d /c "`"$vsDevCmd`" -arch=x64 -host_arch=x64
 if ($LASTEXITCODE -ne 0) { throw "Visual Studio build environment initialization failed with exit code $LASTEXITCODE." }
 foreach ($line in $environmentLines) {
     $separator = $line.IndexOf('=')
-    if ($separator -gt 0) {
+    # Windows PowerShell deletes inherited empty values when writing them back.
+    # Preserve them (including Git's empty credential-helper configuration).
+    if ($separator -gt 0 -and $separator -lt $line.Length - 1) {
         [Environment]::SetEnvironmentVariable(
             $line.Substring(0, $separator),
             $line.Substring($separator + 1),
@@ -169,11 +171,15 @@ $sourceFiles = @('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/lib.rs'
 $sourceHashes = @($sourceFiles | ForEach-Object {
     [ordered]@{ path = $_; sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $nativeRoot $_)).Hash }
 })
+$sourceHead = (& git -C $repositoryRoot rev-parse HEAD | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $sourceHead) { throw 'Native build provenance could not resolve HEAD.' }
+$workingTree = @(& git -C $repositoryRoot status --porcelain=v1 --untracked-files=all)
+if ($LASTEXITCODE -ne 0) { throw 'Native build provenance could not capture the working tree.' }
 $provenance = [ordered]@{
     schemaVersion = 1
     createdUtc = [DateTime]::UtcNow.ToString('o')
-    sourceHead = (& git -C $repositoryRoot rev-parse HEAD | Out-String).Trim()
-    workingTree = @(& git -C $repositoryRoot status --porcelain=v1 --untracked-files=all)
+    sourceHead = $sourceHead
+    workingTree = $workingTree
     sources = $sourceHashes
     buildScriptSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $PSCommandPath).Hash
     cargo = (& $cargo --version | Out-String).Trim()

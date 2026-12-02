@@ -101,6 +101,6 @@ export function boundedContextText(
     maximumCharacters: number): string | undefined {
     if (context.chunkId !== selected.chunkId || context.sourceId !== selected.sourceId || context.relativePath !== selected.relativePath) return undefined;
     const content = context.content.slice(0, maximumCharacters);
-    const truncation = context.content.length > content.length ? "\n\n[Context truncated by Local RAG]" : "";
+    const truncation = context.content.length > content.length ? "\n\n[Context truncated by LocalGhost]" : "";
     return `${context.relativePath}:${context.startLine}-${context.endLine}\n\n${content}${truncation}`;
 }

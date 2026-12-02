@@ -9,12 +9,16 @@ public sealed class LocalRagOptionsCompatibilityPostConfigure(IConfiguration con
     public void PostConfigure(string? name, LocalRagOptions options)
     {
         var vectorStore = configuration.GetSection($"{LocalRagOptions.SectionName}:VectorStore");
-        if (!vectorStore.GetSection(nameof(VectorStoreOptions.Weaviate)).Exists())
+        var hasCurrentWeaviate = vectorStore.GetSection(nameof(VectorStoreOptions.Weaviate)).Exists();
+        var hasLegacyWeaviate = configuration.GetSection($"{LocalRagOptions.SectionName}:Weaviate").Exists();
+        if (hasLegacyWeaviate || hasCurrentWeaviate)
         {
             options.VectorStore = new VectorStoreOptions
             {
-                Provider = options.VectorStore.Provider,
-                Weaviate = options.Weaviate,
+                Provider = vectorStore[nameof(VectorStoreOptions.Provider)] is null
+                    ? VectorStoreProvider.Weaviate
+                    : options.VectorStore.Provider,
+                Weaviate = hasCurrentWeaviate ? options.VectorStore.Weaviate : options.Weaviate,
                 LanceDb = options.VectorStore.LanceDb
             };
         }

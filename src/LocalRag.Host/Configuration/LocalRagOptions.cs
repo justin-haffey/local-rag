@@ -28,7 +28,7 @@ public enum VectorStoreProvider
 
 public sealed class VectorStoreOptions
 {
-    public VectorStoreProvider Provider { get; init; } = VectorStoreProvider.Weaviate;
+    public VectorStoreProvider Provider { get; init; } = VectorStoreProvider.LanceDb;
     public WeaviateOptions Weaviate { get; init; } = new();
     public LanceDbOptions LanceDb { get; init; } = new();
 }

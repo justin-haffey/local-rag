@@ -18,8 +18,8 @@ public sealed class SelectedVectorStoreDescriptorProvider(IOptions<LocalRagOptio
 {
     public SelectedVectorStoreDescriptor Value => options.Value.VectorStore.Provider switch
     {
-        VectorStoreProvider.Weaviate => new("Weaviate", $"weaviate:{options.Value.VectorStore.Weaviate.Collection}", "the owned Local RAG Weaviate collection"),
-        VectorStoreProvider.LanceDb => new("LanceDb", $"lancedb:{options.Value.VectorStore.LanceDb.Table}", "the owned Local RAG LanceDB table"),
+        VectorStoreProvider.Weaviate => new("Weaviate", $"weaviate:{options.Value.VectorStore.Weaviate.Collection}", "the owned LocalGhost Weaviate collection"),
+        VectorStoreProvider.LanceDb => new("LanceDb", $"lancedb:{options.Value.VectorStore.LanceDb.Table}", "the owned LocalGhost LanceDB table"),
         _ => throw new InvalidOperationException("The configured vector-store provider is not supported.")
     };
 }

@@ -120,7 +120,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
         }
         catch (Exception exception) when (exception is BadImageFormatException or DllNotFoundException or EntryPointNotFoundException)
         {
-            throw new LanceDbConfigurationException("The embedded LanceDB native package could not be loaded. Repair the Local RAG installation.");
+            throw new LanceDbConfigurationException("The embedded LanceDB native package could not be loaded. Repair the LocalGhost installation.");
         }
     }
 
@@ -441,7 +441,7 @@ internal sealed class LanceDbNativeApi : ILanceDbNativeApi
             }
             else if (!string.Equals(library.Hash, hash, StringComparison.Ordinal))
             {
-                throw new LanceDbConfigurationException("The embedded LanceDB package changed after loading. Restart Local RAG to use the repaired package.");
+                throw new LanceDbConfigurationException("The embedded LanceDB package changed after loading. Restart LocalGhost to use the repaired package.");
             }
             return library.Handle;
         }

@@ -47,18 +47,18 @@ export async function resolveInstallerConfiguration(
     localAppData: string | undefined
 ): Promise<ResolvedInstallerConfiguration> {
     if (!localAppData) {
-        throw new Error("Local RAG installation discovery is unavailable because LOCALAPPDATA is not set. Repair or reinstall Local RAG.");
+        throw new Error("LocalGhost installation discovery is unavailable because LOCALAPPDATA is not set. Repair or reinstall LocalGhost.");
     }
 
     const installerSettings = await readInstallerSettings(path.join(localAppData, "LocalRag", "install-settings.json"));
     if (!installerSettings) {
-        throw new Error("Local RAG provider settings are missing, corrupt, or use an unsupported schema. Repair or reinstall Local RAG; the provider will not be changed automatically.");
+        throw new Error("LocalGhost provider settings are missing, corrupt, or use an unsupported schema. Repair or reinstall LocalGhost; the provider will not be changed automatically.");
     }
 
     // Host binaries live outside the VSIX so extension updates cannot replace the runtime.
     const installation = await readInstallationManifest(path.join(localAppData, "LocalRag", "installation.json"));
     if (!installation) {
-        throw new Error("Local RAG host installation is missing or invalid. Repair or reinstall Local RAG to restore installation.json and the standalone host.");
+        throw new Error("LocalGhost host installation is missing or invalid. Repair or reinstall LocalGhost to restore installation.json and the standalone host.");
     }
 
     if (installerSettings.provider === "LanceDb") {

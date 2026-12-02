@@ -138,15 +138,17 @@ public sealed class SourceLifecycleTests
     public void HostFolderPickerSupportsAbsoluteUnicodeSpacesTrailingSeparatorAndLazyDirectChildren()
     {
         var root = ManagerHostIntegrationTests.NewRoot();
+        // The shared scratch root includes Git metadata; browse only this test's directory fixture.
+        var browseRoot = Path.Combine(root, "folders");
         try
         {
-            Directory.CreateDirectory(Path.Combine(root, "Unicode 日本語", "nested"));
-            var listing = HostFolderPicker.List(root + Path.DirectorySeparatorChar);
-            Assert.Equal(root, listing.Current);
+            Directory.CreateDirectory(Path.Combine(browseRoot, "Unicode 日本語", "nested"));
+            var listing = HostFolderPicker.List(browseRoot + Path.DirectorySeparatorChar);
+            Assert.Equal(browseRoot, listing.Current);
             Assert.Single(listing.Directories);
             Assert.DoesNotContain(listing.Directories, x => x.EndsWith("nested", StringComparison.Ordinal));
             Assert.Throws<ArgumentException>(() => HostFolderPicker.List("relative/path"));
-            Assert.Throws<DirectoryNotFoundException>(() => HostFolderPicker.List(Path.Combine(root, "missing")));
+            Assert.Throws<DirectoryNotFoundException>(() => HostFolderPicker.List(Path.Combine(browseRoot, "missing")));
             Assert.Null(HostFolderPicker.List(null).Current);
         }
         finally { ManagerHostIntegrationTests.RecordManifest(root); }

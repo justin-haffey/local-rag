@@ -44,7 +44,11 @@ public static class HostApplication
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(Environment.ExpandEnvironmentVariables(configuredOptions.DataDirectory), "browser-keys")))
             .SetApplicationName("LocalRag.Manager");
         if (OperatingSystem.IsWindows()) keyProtection.ProtectKeysWithDpapi();
-        builder.Services.AddRazorPages();
+        builder.Services.AddRazorPages(options =>
+        {
+            options.Conventions.AddPageRoute("/Manage", "/workbench");
+            options.Conventions.AddPageRoute("/Manage", "/");
+        });
         builder.Services.AddSingleton<BrowserLaunchTicketStore>();
         builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
         builder.Services.AddCatalogServices();
@@ -73,6 +77,9 @@ public static class HostApplication
         builder.Services.AddSingleton<IContentExtractor, PdfContentExtractor>();
         builder.Services.AddSingleton<ContentExtractionService>();
         builder.Services.AddSingleton<FilePolicy>();
+        builder.Services.AddSingleton<SmartMarkdownParser>();
+        builder.Services.AddSingleton<WorkService>();
+        builder.Services.AddSingleton<WorkConfigurationService>();
         builder.Services.AddSingleton<IStructuralChunker, CSharpStructuralChunker>();
         builder.Services.AddSingleton<IStructuralChunker, TypeScriptJavaScriptStructuralChunker>();
         builder.Services.AddSingleton<IStructuralChunker, PythonStructuralChunker>();
@@ -141,7 +148,9 @@ public static class HostApplication
                     var management = context.Request.Path.StartsWithSegments("/management/mcp");
                     string[] allowedNames = management
                         ? ["rag_index", "rag_remove_index", "rag_reset"]
-                        : ["rag_search", "rag_get_chunk", "rag_list_sources", "rag_get_source_status"];
+                        : configuredOptions.VectorStore.Provider.ToString() == "LanceDb"
+                            ? ["rag_search", "rag_get_chunk", "rag_list_sources", "rag_get_source_status", "work_get_overview", "work_list_items", "work_get_item"]
+                            : ["rag_search", "rag_get_chunk", "rag_list_sources", "rag_get_source_status"];
                     serverOptions.ToolCollection =
                     [
                         .. (serverOptions.ToolCollection ?? []).Where(tool =>
@@ -151,6 +160,7 @@ public static class HostApplication
                 };
             })
             .WithTools<RagMcpTools>()
+            .WithTools<WorkMcpTools>()
             .WithTools<RagManagementMcpTools>();
 
         var app = builder.Build();
@@ -195,6 +205,7 @@ public static class HostApplication
         var managementApi = app.MapGroup("/api/v1/management")
             .RequireAuthorization(ManagementTokenAuthenticationHandler.PolicyName);
         api.MapCatalogEndpoints();
+        api.MapWorkEndpoints();
         app.MapManagerEndpoints(api, managementApi);
         app.MapGet("/metrics", (OperationalMetrics metrics) => Results.Ok(metrics.Snapshot())).RequireAuthorization();
         api.MapPost("/sources", async (RegisterSourceRequest request, SourceCatalogService catalog, IReconciliationStore reconciliations, HostMaintenanceCoordinator maintenance, CancellationToken cancellationToken) =>

@@ -149,7 +149,7 @@ internal sealed class LanceDbIpcCodec : ILanceDbIpcCodec
         }
         catch (Exception exception) when (exception is not LanceDbConfigurationException)
         {
-            throw new InvalidDataException("The native search result was not valid LocalRAG Arrow IPC.", exception);
+            throw new InvalidDataException("The native search result was not valid LocalGhost Arrow IPC.", exception);
         }
     }
 

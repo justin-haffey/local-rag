@@ -5,6 +5,7 @@ using LocalRag.Configuration;
 using LocalRag.Domain;
 using LocalRag.Infrastructure.Diagnostics;
 using LocalRag.Infrastructure.Processing;
+using LocalRag.Infrastructure.Sqlite;
 using Microsoft.Extensions.Options;
 
 namespace LocalRag.Infrastructure.Indexing;
@@ -18,7 +19,8 @@ public sealed class FileIndexingService(
     ContentExtractionService contentExtraction,
     IOptions<LocalRagOptions> options,
     OperationalMetrics metrics,
-    IReconciliationStore? reconciliations = null)
+    IReconciliationStore? reconciliations = null,
+    SmartMarkdownParser? workParser = null)
 {
     public async Task<FileIndexingOutcome> IndexAsync(
         SourceRecord source,
@@ -32,7 +34,11 @@ public sealed class FileIndexingService(
         var writeIntents = indexState as IVectorWriteIntentStore ??
             throw new InvalidOperationException("Index state must support durable vector write intents before indexing.");
         var existingFile = await indexState.GetFileAsync(source.SourceId, relativePath, cancellationToken);
-        if (!forceContentProcessing && existingFile is not null && existingFile.SizeBytes == info.Length && existingFile.LastModifiedUtc.UtcDateTime == info.LastWriteTimeUtc)
+        var workStore = indexState as SqliteIndexStateStore;
+        var markdown = SmartMarkdownParser.Supports(path) && workStore is not null && options.Value.VectorStore.Provider.ToString() == "LanceDb";
+        var existingWork = markdown && existingFile is not null ? await workStore!.GetWorkDocumentAsync(existingFile.FileId, cancellationToken) : null;
+        var backfillWork = markdown && existingWork?.ParserVersion != SmartMarkdownParser.Version;
+        if (!forceContentProcessing && !backfillWork && existingFile is not null && existingFile.SizeBytes == info.Length && existingFile.LastModifiedUtc.UtcDateTime == info.LastWriteTimeUtc)
         {
             return FileIndexingOutcome.Unchanged;
         }
@@ -49,7 +55,19 @@ public sealed class FileIndexingService(
             }
         }
 
-        var content = await contentExtraction.ExtractAsync(path, cancellationToken);
+        WorkDocument? work = null;
+        string content;
+        if (markdown)
+        {
+            var raw = await File.ReadAllBytesAsync(path, cancellationToken);
+            var identity = new IndexedFile(existingFile?.FileId ?? Hash($"{source.SourceId}\n{relativePath}"), source.SourceId,
+                relativePath, "", raw.Length, new DateTimeOffset(info.LastWriteTimeUtc));
+            work = (workParser ?? new SmartMarkdownParser()).Parse(identity, raw);
+            // Work editing requires strict UTF-8; retrieval preserves the existing BOM-aware text reader semantics.
+            var retrievalText = work.SupportedEncoding ? work.Content : DecodeLegacyText(raw);
+            content = retrievalText.TrimStart('\uFEFF').Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        }
+        else content = await contentExtraction.ExtractAsync(path, cancellationToken);
         var hash = Hash(content);
         if (!forceContentProcessing && existingFile?.ContentHash == hash)
         {
@@ -60,7 +78,9 @@ public sealed class FileIndexingService(
                 LastModifiedUtc = new DateTimeOffset(info.LastWriteTimeUtc)
             };
             await EnsureLifecycleCurrentAsync(lease, cancellationToken);
-            await indexState.SaveFileAndChunksAsync(refreshedFile, committedChunks, cancellationToken);
+            await EnsureRawSnapshotCurrentAsync(path, work, cancellationToken);
+            if (workStore is not null) await workStore.SaveFileAndWorkAsync(refreshedFile, committedChunks, work, cancellationToken);
+            else await indexState.SaveFileAndChunksAsync(refreshedFile, committedChunks, cancellationToken);
             return FileIndexingOutcome.Unchanged;
         }
 
@@ -87,7 +107,9 @@ public sealed class FileIndexingService(
         await EnsureLifecycleCurrentAsync(lease, cancellationToken);
         // Publish first so an interrupted delete can never leave a committed manifest pointing at removed vectors.
         // Obsolete IDs remain journaled after publication until their provider deletion is acknowledged.
-        await indexState.SaveFileAndChunksAsync(file, chunks, cancellationToken);
+        await EnsureRawSnapshotCurrentAsync(path, work, cancellationToken);
+        if (workStore is not null) await workStore.SaveFileAndWorkAsync(file, chunks, work, cancellationToken);
+        else await indexState.SaveFileAndChunksAsync(file, chunks, cancellationToken);
         await EnsureLifecycleCurrentAsync(lease, cancellationToken);
         await vectors.DeleteAsync(obsoleteIds, cancellationToken);
         await EnsureLifecycleCurrentAsync(lease, cancellationToken);
@@ -106,6 +128,21 @@ public sealed class FileIndexingService(
     }
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+    private static string DecodeLegacyText(byte[] raw)
+    {
+        using var stream = new MemoryStream(raw, writable: false);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    private static async Task EnsureRawSnapshotCurrentAsync(string path, WorkDocument? work, CancellationToken ct)
+    {
+        if (work is null) return;
+        var current = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path, ct))).ToLowerInvariant();
+        if (!string.Equals(current, work.FileHash, StringComparison.Ordinal))
+            throw new IOException("Markdown changed before its indexed snapshot could be published.");
+    }
 }
 
 public sealed record FileIndexingOutcome(bool Changed, int EmbeddingCount, int UpsertCount)

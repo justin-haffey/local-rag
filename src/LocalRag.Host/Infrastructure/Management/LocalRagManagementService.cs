@@ -25,7 +25,7 @@ public sealed class LocalRagManagementService(
 {
     private const string RemoveAction = "remove";
     private const string ResetAction = "reset";
-    private const string RemoveWarning = "This removes only the Local RAG index for the selected folder. Source files are preserved.";
+    private const string RemoveWarning = "This removes only the LocalGhost index for the selected folder. Source files are preserved.";
 
     public async Task<ManagementResult> IndexAsync(
         string rootPath,
@@ -121,7 +121,7 @@ public sealed class LocalRagManagementService(
         {
             var challenge = confirmations.Create(ResetAction, resetTarget, principalId);
             return Confirmation(operationId, challenge,
-                $"This irreversibly resets all Local RAG SQLite state and {vectors.ResetDescription}. Source files are preserved.");
+                $"This irreversibly resets all LocalGhost SQLite state and {vectors.ResetDescription}. Source files are preserved.");
         }
         if (!confirmations.Consume(confirmationToken, ResetAction, resetTarget, principalId))
         {

@@ -8,7 +8,7 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $issPath = Join-Path $repositoryRoot 'src\installer\LocalRag.iss'
 $iss = Get-Content -Raw -LiteralPath $issPath
 foreach ($requiredContract in @(
-    "Fresh unattended installation requires /PROVIDER=Weaviate or /PROVIDER=LanceDb.",
+    "ProviderPage.SelectedValueIndex := 0;",
     "Setup refuses to change the existing vector-store provider",
     '{"schemaVersion":2,"provider":"Weaviate","weaviate":{"endpoint":"',
     '{"schemaVersion":2,"provider":"LanceDb","lanceDb":{"path":"',

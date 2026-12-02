@@ -23,7 +23,7 @@ public static class LocalHostingPolicy
         {
             if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var url) || !IsLoopbackHost(url.Host))
             {
-                throw new InvalidOperationException("Local RAG only permits loopback server bindings.");
+                throw new InvalidOperationException("LocalGhost only permits loopback server bindings.");
             }
         }
     }

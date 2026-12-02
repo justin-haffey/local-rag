@@ -1,8 +1,8 @@
-# LocalRAG build and installation scripts
+# LocalGhost build and installation scripts
 
 This directory contains the scripts used to publish the Windows host, package the VS Code extension, provision the local embedding model, and build the Windows installer.
 
-The product name is **LocalRAG** and the host executable/project is **`LocalRag.Host`**. The Windows x64 package supports one selected vector store: embedded LanceDB or external local Weaviate. None of these scripts install, start, stop, or configure Weaviate or Docker.
+The product name is **LocalGhost** and the host executable/project is **`LocalRag.Host`**. The Windows x64 package supports one selected vector store: embedded LanceDB or external local Weaviate. None of these scripts install, start, stop, or configure Weaviate or Docker.
 
 ## Script overview
 
@@ -148,7 +148,7 @@ Final per-user installation
       \- declared native license files
       \- .NET runtime and native dependency files
 
-Mutable per-user LocalRAG data
+Mutable per-user LocalGhost data
 \- %LOCALAPPDATA%\LocalRag\
    \- installation.json     # installed host path and version
    \- install-settings.json  # schema-v2 selected provider settings
@@ -165,7 +165,7 @@ VS Code extension (managed by VS Code)
    \- out\installerSettings.js
 ```
 
-The exact VS Code extensions root can differ for Insiders, portable installs, or a custom `--extensions-dir`; use `code --list-extensions --show-versions` to verify registration. The VSIX does not own the host executable. The extension reads `installation.json`, validates the recorded executable, and reports that LocalRAG needs repair if the standalone host is missing or corrupt.
+The exact VS Code extensions root can differ for Insiders, portable installs, or a custom `--extensions-dir`; use `code --list-extensions --show-versions` to verify registration. The VSIX does not own the host executable. The extension reads `installation.json`, validates the recorded executable, and reports that LocalGhost needs repair if the standalone host is missing or corrupt.
 
 The 0.2.0 extension identifier is `ghostworx-llc.local-rag` (previously `starlinx-llc.local-rag`). Installer migration registers and verifies the new identifier before removing the old one; if verification fails, the existing registration is retained. Migration preserves `%LOCALAPPDATA%\LocalRag` settings, model files, indexes, and other user data. Reload existing VS Code windows to activate the updated extension; a reload may be needed after setup completes.
 
@@ -196,7 +196,7 @@ Run the repository tests separately when changing host code:
 dotnet test .\LocalRag.sln -c Release
 ```
 
-The installer UI presents LanceDB as its fresh-install default and permits external Weaviate. Distribution/recommendation remains pending the required [native release gates](../reports/10-16-2026/evidence/P1-NATIVE-RELEASE.md); the UI wording does not establish release readiness. Fresh unattended installation requires `/PROVIDER=LanceDb` or `/PROVIDER=Weaviate`; use `/LANCEDBPATH` only for LanceDB and `/WEAVIATEBASEURL` plus `/WEAVIATEPORT` only for Weaviate. Schema-v1/v2 upgrades and repairs preserve their provider/settings. Provider mismatch, corrupt/newer settings and unsupported version downgrade are refused before installer writes.
+The installer UI presents LanceDB as its fresh-install default and permits external Weaviate. Distribution/recommendation remains pending the required [native release gates](../reports/10-16-2026/evidence/P1-NATIVE-RELEASE.md); the UI wording does not establish release readiness. Fresh unattended installation defaults to LanceDB. Set `/PROVIDER=Weaviate` to select Weaviate. Use `/LANCEDBPATH` only for LanceDB and `/WEAVIATEBASEURL` plus `/WEAVIATEPORT` only for Weaviate. Schema-v1/v2 upgrades and repairs preserve their provider/settings. Provider mismatch, corrupt/newer settings and unsupported version downgrade are refused before installer writes.
 
 `Test-InstallerExecution.ps1` compiles and executes a distinct test-AppId variant
 with absolute paths confined beneath `artifacts/runs/`, including isolated VS

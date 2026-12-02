@@ -2,9 +2,9 @@ Set-StrictMode -Version Latest
 
 function Get-LocalRagProviderEnvironment {
     param([Parameter(Mandatory)][string]$SettingsPath)
-    if (-not [IO.File]::Exists($SettingsPath)) { throw 'Installed provider settings are missing. Repair the Local RAG installation; no provider was changed.' }
-    try { $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json } catch { throw 'Installed provider settings are corrupt. Repair the Local RAG installation; no provider was changed.' }
-    if ($null -eq $settings -or -not $settings.PSObject.Properties['schemaVersion']) { throw 'Installed provider settings have no supported schema. Repair the Local RAG installation.' }
+    if (-not [IO.File]::Exists($SettingsPath)) { throw 'Installed provider settings are missing. Repair the LocalGhost installation; no provider was changed.' }
+    try { $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json } catch { throw 'Installed provider settings are corrupt. Repair the LocalGhost installation; no provider was changed.' }
+    if ($null -eq $settings -or -not $settings.PSObject.Properties['schemaVersion']) { throw 'Installed provider settings have no supported schema. Repair the LocalGhost installation.' }
     if ($settings.schemaVersion -eq 1) {
         if (-not $settings.PSObject.Properties['weaviateEndpoint']) { throw 'Legacy provider settings require weaviateEndpoint. Repair the installation.' }
         $provider = 'Weaviate'; $endpointText = [string]$settings.weaviateEndpoint

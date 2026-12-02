@@ -9,7 +9,8 @@ namespace LocalRag.Application;
 
 public sealed record ProjectSolution(string Name, string Description);
 public sealed record KnowledgeBaseReference(string SourceId);
-public sealed record ProjectConfiguration(int SchemaVersion, ProjectSolution Solution, string InstanceId, IReadOnlyList<KnowledgeBaseReference> KnowledgeBases);
+public sealed record ProjectConfiguration(int SchemaVersion, ProjectSolution Solution, string InstanceId, IReadOnlyList<KnowledgeBaseReference> KnowledgeBases,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? IndexedFolders = null);
 public sealed record ProjectConfigurationSnapshot(string? Content, string? Revision);
 public sealed record ProjectSelection(ProjectConfiguration Configuration, IReadOnlyList<SourceRecord> Sources);
 
@@ -46,7 +47,10 @@ public sealed class ProjectConfigurationService(SqliteDatabase database, ISource
             if (document.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("Project configuration must be a JSON object.");
             RejectDuplicateProperties(document.RootElement);
             var config = JsonSerializer.Deserialize<ProjectConfiguration>(content, Json) ?? throw new ArgumentException("Project configuration is empty.");
-            if (config.SchemaVersion != 1) throw new ArgumentException("Unsupported schemaVersion. Repair the project file before searching.");
+            if (config.SchemaVersion is not (1 or 2)) throw new ArgumentException("Unsupported schemaVersion. Repair the project file before searching.");
+            if (config.SchemaVersion == 1 && document.RootElement.TryGetProperty("indexedFolders", out _))
+                throw new ArgumentException("indexedFolders requires schemaVersion 2.");
+            if (config.SchemaVersion == 2) config = config with { IndexedFolders = ProjectFolderPaths.Normalize(config.IndexedFolders) };
             if (config.Solution is null || string.IsNullOrWhiteSpace(config.Solution.Name) || config.Solution.Name.Length > 120 || config.Solution.Description is null || config.Solution.Description.Length > 2000)
                 throw new ArgumentException("Solution requires a name of 1–120 characters and a description string of at most 2,000 characters.");
             if (!Guid.TryParseExact(config.InstanceId, "D", out _)) throw new ArgumentException("Project instanceId must be a catalog identifier.");
@@ -61,7 +65,7 @@ public sealed class ProjectConfigurationService(SqliteDatabase database, ISource
         catch (JsonException exception) { throw new ArgumentException("Malformed or unsupported project configuration. Repair the JSON before editing or searching.", exception); }
     }
 
-    public async Task<ProjectSelection> ValidateAsync(ProjectConfiguration config, CancellationToken cancellationToken)
+    public async Task<ProjectSelection> ValidateAsync(ProjectConfiguration config, CancellationToken cancellationToken, string? projectRoot = null)
     {
         config = Parse(JsonSerializer.Serialize(config, Json));
         if (!string.Equals(config.InstanceId, await InstanceIdAsync(cancellationToken), StringComparison.OrdinalIgnoreCase))
@@ -69,12 +73,27 @@ public sealed class ProjectConfigurationService(SqliteDatabase database, ISource
         var catalog = (await sources.ListAsync(cancellationToken)).ToDictionary(source => source.SourceId, StringComparer.Ordinal);
         var missing = config.KnowledgeBases.Where(kb => !catalog.ContainsKey(kb.SourceId)).Select(kb => kb.SourceId).ToArray();
         if (missing.Length > 0) throw new ArgumentException($"Unknown or deleted source IDs: {string.Join(", ", missing)}. Edit the project references explicitly.");
-        return new(config, config.KnowledgeBases.Select(kb => catalog[kb.SourceId]).ToArray());
+        var selected = config.KnowledgeBases.Select(kb => catalog[kb.SourceId]).ToList();
+        if (config.SchemaVersion == 2)
+        {
+            var root = ProjectFolderPaths.ProjectRoot(projectRoot);
+            if (selected.Any(source => source.Scope != "global"))
+                throw new ArgumentException("Version 2 knowledgeBases accepts global references only; declare project folders in indexedFolders.");
+            foreach (var folder in config.IndexedFolders!)
+            {
+                var path = ProjectFolderPaths.Resolve(root, folder);
+                var source = catalog.Values.SingleOrDefault(source => ProjectFolderPaths.Same(source.CanonicalRootPath, path));
+                if (source is null || source.Scope != "local" || !ProjectFolderPaths.Same(source.OwningProjectRoot, root) || source.LifecycleState != SourceLifecycleState.Active)
+                    throw new ArgumentException($"Indexed folder '{folder}' is not registered to this project. Preview and Apply indexed folders in the Project tab.");
+                selected.Add(source);
+            }
+        }
+        return new(config, selected);
     }
 
-    public async Task<SearchResponse> SearchAsync(ProjectConfiguration config, SearchRequest request, CancellationToken cancellationToken)
+    public async Task<SearchResponse> SearchAsync(ProjectConfiguration config, SearchRequest request, CancellationToken cancellationToken, string? projectRoot = null)
     {
-        var selection = await ValidateAsync(config, cancellationToken);
+        var selection = await ValidateAsync(config, cancellationToken, projectRoot);
         if (selection.Sources.Count == 0) throw new ArgumentException("No knowledge bases selected. Add a source reference before searching.");
         var unavailable = selection.Sources.Where(source => source.Status == SourceStatus.Paused || source.LifecycleState != SourceLifecycleState.Active).Select(source => source.SourceId).ToArray();
         if (unavailable.Length > 0) throw new ArgumentException($"Selected sources cannot contribute: {string.Join(", ", unavailable)}. Resume or repair their status before searching.");
@@ -92,7 +111,7 @@ public sealed class ProjectConfigurationService(SqliteDatabase database, ISource
     public async Task<ProjectConfigurationSnapshot> SaveAsync(string projectRoot, string content, string? expectedRevision, CancellationToken cancellationToken)
     {
         var path = ConfigPath(projectRoot);
-        await ValidateAsync(Parse(content), cancellationToken);
+        await ValidateAsync(Parse(content), cancellationToken, projectRoot);
         // A sidecar serializes cooperating host/editor windows. Existing files are never repaired silently.
         await using var fileLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         var previous = await ReadAsync(projectRoot, cancellationToken);

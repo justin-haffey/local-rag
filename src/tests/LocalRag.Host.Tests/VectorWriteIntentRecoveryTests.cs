@@ -251,6 +251,8 @@ public sealed class VectorWriteIntentRecoveryTests
         internal static async Task<Fixture> CreateAsync()
         {
             var fixture = new Fixture(); Directory.CreateDirectory(Path.Combine(fixture.Root, "source")); Directory.CreateDirectory(Path.Combine(fixture.Root, "other"));
+            // The fault corpus is independently eligible; the owning repository intentionally ignores artifacts/.
+            await WorkIndexTests.GitAsync(fixture.Root, "init");
             fixture.Options = Microsoft.Extensions.Options.Options.Create(new LocalRagOptions { DataDirectory = Path.Combine(fixture.Root, "data") });
             fixture.Database = new(fixture.Options); fixture.Sources = new(fixture.Database, fixture.Options); fixture.State = new(fixture.Database, fixture.Options);
             fixture._profiles = new(fixture.Database, new ChunkProfileOperationGate()); fixture._reconciliations = new(fixture.Database); fixture._profile = new(fixture.Options);

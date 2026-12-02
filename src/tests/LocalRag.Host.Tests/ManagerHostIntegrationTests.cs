@@ -81,7 +81,7 @@ public sealed class ManagerHostIntegrationTests
             await app.StartAsync();
             using var browser = Client(app);
             var page = await browser.GetStringAsync("/manage");
-            Assert.Contains("Local RAG Manager", page, StringComparison.Ordinal);
+            Assert.Contains("LocalGhost Workbench", page, StringComparison.Ordinal);
             Assert.Contains("csrf-token", page, StringComparison.Ordinal);
             Assert.Contains("/manager.js", page, StringComparison.Ordinal);
             Assert.Contains("textContent", await browser.GetStringAsync("/manager.js"), StringComparison.Ordinal);
@@ -366,7 +366,7 @@ public sealed class ManagerHostIntegrationTests
     internal static string NewRoot()
     {
         var root = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(ContentRoot()))!, "artifacts", "runs", "p3-web", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root); return root;
+        Directory.CreateDirectory(root); WorkIndexTests.InitializeGitFixture(root); return root;
     }
     internal static void RecordManifest(string root)
     {
