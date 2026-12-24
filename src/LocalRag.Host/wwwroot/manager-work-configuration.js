@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-    const editor = LocalGhostWorkConfiguration.createEditor((action, body) => api(`/api/v1/work/configuration/${action}`, body));
+    const editor = LocalRagWorkConfiguration.createEditor((action, body) => api(`/api/v1/work/configuration/${action}`, body));
     const form = $("checklistSettings"), status = $("checklistSettingsStatus"), rows = $("checklistCategoryRows");
     let busy = false, dirty = false, generation = 0;
     function update() {
@@ -58,7 +58,7 @@
         event.preventDefault(); if (busy) return;
         const current = ++generation, projectRoot = $("projectRoot").value.trim(); busy = true; update();
         try {
-            const content = JSON.stringify(LocalGhostWorkConfiguration.configurationFromFields({
+            const content = JSON.stringify(LocalRagWorkConfiguration.configurationFromFields({
                 workspaceType: $("checklistWorkspaceType").value, useDefaults: $("checklistUseDefaults").checked,
                 includeMode: $("checklistIncludeMode").value, includes: $("checklistIncludes").value, excludes: $("checklistExcludes").value,
                 rows: [...rows.children].map(row => [row.querySelector("[data-pattern]").value, row.querySelector("[data-kind]").value])

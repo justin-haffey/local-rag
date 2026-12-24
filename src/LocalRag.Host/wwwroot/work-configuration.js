@@ -40,5 +40,5 @@
     }
     const model = { createEditor, configurationFromFields };
     if (typeof module !== "undefined" && module.exports) module.exports = model;
-    else root.LocalGhostWorkConfiguration = model;
+    else root.LocalRagWorkConfiguration = model;
 })(globalThis);

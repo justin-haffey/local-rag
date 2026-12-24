@@ -229,7 +229,7 @@ public sealed partial class SqliteIndexStateStore(SqliteDatabase database, IOpti
         command.CommandText = "SELECT Version FROM SchemaVersions WHERE Name='vector-write-intents';";
         var version = await command.ExecuteScalarAsync(cancellationToken);
         if (version is not null && Convert.ToInt64(version, System.Globalization.CultureInfo.InvariantCulture) != 1)
-            throw new InvalidOperationException("The vector-write-intent schema version is unsupported. Use a compatible LocalGhost host.");
+            throw new InvalidOperationException("The vector-write-intent schema version is unsupported. Use a compatible Local RAG host.");
         command.CommandText = """
             CREATE TABLE IF NOT EXISTS PendingVectorWrites (
               SourceId TEXT NOT NULL REFERENCES Sources(SourceId) ON DELETE CASCADE,

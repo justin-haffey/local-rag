@@ -5,7 +5,7 @@
   #error HostSource must point to a validated self-contained host publish.
 #endif
 #ifndef VsixSource
-  #error VsixSource must point to the packaged LocalGhost VSIX.
+  #error VsixSource must point to the packaged Local RAG VSIX.
 #endif
 #ifndef ModelSource
   #error ModelSource must point to the validated embedding model assets.
@@ -19,19 +19,19 @@
   #define LocalRagDataRoot LocalRagTestRoot + "\data"
   #define LocalRagAppIdentity "{{E7988E5F-3E15-45DD-A90E-7C6513893D79}"
   #define LocalRagAppDirectory LocalRagTestRoot + "\app"
-  #define LocalRagGroup "LocalGhost Isolated Test"
-  #define LocalRagLegacyGroup "Local RAG Isolated Test"
+  #define LocalRagGroup "Local RAG Isolated Test"
+  #define LocalRagLegacyGroup "LocalGhost Isolated Test"
 #else
   #define LocalRagDataRoot "{localappdata}\LocalRag"
   #define LocalRagAppIdentity "{{BC34EB80-D1CA-483A-BF52-CC6D421A67A6}"
   #define LocalRagAppDirectory "{localappdata}\Programs\LocalRag"
-  #define LocalRagGroup "LocalGhost"
-  #define LocalRagLegacyGroup "Local RAG"
+  #define LocalRagGroup "Local RAG"
+  #define LocalRagLegacyGroup "LocalGhost"
 #endif
 
 [Setup]
 AppId={#LocalRagAppIdentity}
-AppName=LocalGhost
+AppName=Local RAG
 AppVersion={#AppVersion}
 AppPublisher=Ghostworx LLC
 DefaultDirName={#LocalRagAppDirectory}
@@ -49,11 +49,11 @@ WizardStyle=modern
 CloseApplications=no
 RestartApplications=no
 Uninstallable=yes
-UninstallDisplayName=LocalGhost {#AppVersion}
+UninstallDisplayName=Local RAG {#AppVersion}
 UninstallDisplayIcon={app}\Host\{#AppVersion}\LocalRag.Host.exe
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=LocalGhost
-VersionInfoDescription=LocalGhost Setup
+VersionInfoProductName=Local RAG
+VersionInfoDescription=Local RAG Setup
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -66,11 +66,13 @@ Source: "{#ModelSource}\model.onnx"; DestDir: "{#LocalRagDataRoot}\models\bge-sm
 Source: "{#ModelSource}\vocab.txt"; DestDir: "{#LocalRagDataRoot}\models\bge-small-en-v1.5"; Flags: ignoreversion uninsneveruninstall
 
 [InstallDelete]
-; Remove only the old product shortcut on upgrade; retain unrelated user shortcuts.
-Type: files; Name: "{userprograms}\{#LocalRagLegacyGroup}\Local RAG Manager.lnk"
+; Clean up the shortcuts installed by earlier versions.
+Type: files; Name: "{userprograms}\{#LocalRagGroup}\Local RAG Manager.lnk"
+Type: files; Name: "{userprograms}\{#LocalRagLegacyGroup}\LocalGhost Workbench.lnk"
+Type: dirifempty; Name: "{userprograms}\{#LocalRagLegacyGroup}"
 
 [Icons]
-Name: "{group}\LocalGhost Workbench"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\Host\{#AppVersion}\Start-LocalRag.ps1"" -DataDirectory ""{#LocalRagDataRoot}"""; WorkingDir: "{app}\Host\{#AppVersion}"
+Name: "{group}\Local RAG Workbench"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\Host\{#AppVersion}\Start-LocalRag.ps1"" -DataDirectory ""{#LocalRagDataRoot}"""; WorkingDir: "{app}\Host\{#AppVersion}"
 
 [UninstallDelete]
 Type: files; Name: "{#LocalRagDataRoot}\installation.json"
@@ -317,7 +319,7 @@ begin
   ProviderPage := CreateInputOptionPage(
     wpSelectDir,
     'Vector store provider',
-    'Choose the single vector store used by LocalGhost.',
+    'Choose the single vector store used by Local RAG.',
     'Embedded LanceDB is recommended for a fresh Windows x64 installation. External Weaviate remains available and is never installed or managed by Setup.',
     True, False);
   ProviderPage.Add('Embedded LanceDB (recommended)');
@@ -328,7 +330,7 @@ begin
     ProviderPage.ID,
     'External Weaviate connection',
     'Configure the separately managed Weaviate instance.',
-    'LocalGhost will use this endpoint but will not install, start, stop, or configure Weaviate.');
+    'Local RAG will use this endpoint but will not install, start, stop, or configure Weaviate.');
   ConnectivityPage.Add('Base URL:', False);
   ConnectivityPage.Add('Port:', False);
   ConnectivityPage.Values[0] := ExpandConstant('{param:WEAVIATEBASEURL|http://localhost}');
@@ -337,7 +339,7 @@ begin
   LanceDbPage := CreateInputDirPage(
     ConnectivityPage.ID,
     'Embedded LanceDB data',
-    'Choose the LocalGhost-owned embedded vector-store directory.',
+    'Choose the Local RAG-owned embedded vector-store directory.',
     'Setup preserves this mutable directory during repair, upgrade, and uninstall.',
     False, '');
   LanceDbPage.Add('');
@@ -411,7 +413,7 @@ begin
     end;
     if ComparePackedVersion(ExistingPackedVersion, SetupPackedVersion) > 0 then
     begin
-      Result := 'Setup refuses to downgrade a newer LocalGhost installation. Use a supported upgrade or a coherent application rollback.';
+      Result := 'Setup refuses to downgrade a newer Local RAG installation. Use a supported upgrade or a coherent application rollback.';
       Exit;
     end;
   end;
@@ -425,7 +427,7 @@ begin
 
   if ExistingSettingsState = ExistingSettingsInvalid then
   begin
-    Result := 'Existing LocalGhost provider settings are corrupt or use a newer unsupported schema. Setup refuses to overwrite them; repair the settings with a supported installer.';
+    Result := 'Existing Local RAG provider settings are corrupt or use a newer unsupported schema. Setup refuses to overwrite them; repair the settings with a supported installer.';
     Exit;
   end;
 
@@ -478,7 +480,7 @@ var
 begin
   DataDirectory := ExpandConstant('{#LocalRagDataRoot}');
   if not ForceDirectories(DataDirectory) then
-    RaiseException('Unable to create LocalGhost data directory: ' + DataDirectory);
+    RaiseException('Unable to create Local RAG data directory: ' + DataDirectory);
 
   HostExecutable := ExpandConstant('{app}\Host\{#AppVersion}\LocalRag.Host.exe');
   if CompareText(SelectedProvider, 'Weaviate') = 0 then
@@ -489,9 +491,9 @@ begin
 
   if not ExistingSettingsSchemaV2 then
     if not SaveStringToFile(DataDirectory + '\install-settings.json', SettingsJson, False) then
-      RaiseException('Unable to write LocalGhost installer settings.');
+      RaiseException('Unable to write Local RAG installer settings.');
   if not SaveStringToFile(DataDirectory + '\installation.json', InstallationJson, False) then
-    RaiseException('Unable to write LocalGhost installation discovery.');
+    RaiseException('Unable to write Local RAG installation discovery.');
 end;
 
 procedure InstallVsCodeExtension();
@@ -512,7 +514,7 @@ begin
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     RaiseException('Unable to launch the Visual Studio Code extension installer.');
   if ResultCode <> 0 then
-    RaiseException('Visual Studio Code failed to install the LocalGhost extension (exit code ' + IntToStr(ResultCode) + '). Run Setup again after repairing the VS Code command-line launcher.');
+    RaiseException('Visual Studio Code failed to install the Local RAG extension (exit code ' + IntToStr(ResultCode) + '). Run Setup again after repairing the VS Code command-line launcher.');
 end;
 
 procedure ProbeConnectivity();
@@ -528,7 +530,7 @@ begin
   begin
     Log('WARNING: Weaviate connectivity probe failed for ' + WeaviateEndpoint + '. Setup will continue; Weaviate remains externally managed.');
     if not WizardSilent then
-      MsgBox('LocalGhost was installed, but Weaviate did not respond at ' + WeaviateEndpoint + '. Setup did not change or start Weaviate. Verify the endpoint before using LocalGhost.', mbInformation, MB_OK);
+      MsgBox('Local RAG was installed, but Weaviate did not respond at ' + WeaviateEndpoint + '. Setup did not change or start Weaviate. Verify the endpoint before using Local RAG.', mbInformation, MB_OK);
   end;
 end;
 

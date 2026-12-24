@@ -12,5 +12,5 @@ public sealed class MaintenanceHealthCheck(
         CancellationToken cancellationToken = default) =>
         Task.FromResult(maintenance.IsReady && !resetState.HasIncompleteReset
             ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Unhealthy("LocalGhost maintenance recovery is required."));
+            : HealthCheckResult.Unhealthy("Local RAG maintenance recovery is required."));
 }

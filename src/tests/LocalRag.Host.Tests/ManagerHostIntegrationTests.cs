@@ -81,7 +81,7 @@ public sealed class ManagerHostIntegrationTests
             await app.StartAsync();
             using var browser = Client(app);
             var page = await browser.GetStringAsync("/manage");
-            Assert.Contains("LocalGhost Workbench", page, StringComparison.Ordinal);
+            Assert.Contains("Local RAG Workbench", page, StringComparison.Ordinal);
             Assert.Contains("csrf-token", page, StringComparison.Ordinal);
             Assert.Contains("/manager.js", page, StringComparison.Ordinal);
             Assert.Contains("textContent", await browser.GetStringAsync("/manager.js"), StringComparison.Ordinal);

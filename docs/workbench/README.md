@@ -1,4 +1,4 @@
-# LocalGhost Workbench
+# Local RAG Workbench
 
 The Workbench combines project work and local knowledge in one portal. Open `/workbench` (or the compatible `/manage` address) on the running host. Overview, Work, Search, Knowledge bases, Project, and System are keyboard-accessible tabs.
 
@@ -110,7 +110,7 @@ If the file changed in another editor, the source is paused/recovering, the item
 
 ## Ignore rules and source health
 
-For Git repositories, a reconciliation obtains Git's tracked files plus nonignored untracked files. This handles nested `.gitignore` rules and negation, including source folders below a repository root. Tracked files remain eligible under Git's normal semantics, subject to LocalGhost's hard exclusions. Nonrepository folders use the existing file policy. Git discovery failures stop the scan instead of treating an unreadable listing as deleted files.
+For Git repositories, a reconciliation obtains Git's tracked files plus nonignored untracked files. This handles nested `.gitignore` rules and negation, including source folders below a repository root. Tracked files remain eligible under Git's normal semantics, subject to Local RAG's hard exclusions. Nonrepository folders use the existing file policy. Git discovery failures stop the scan instead of treating an unreadable listing as deleted files.
 
 Paused, rebuilding, failed, or incomplete sources are excluded from current work counts and identified in source coverage. Source edits, ignore changes, and reconciliation update the derived work index. The index is local metadata; the Markdown files remain authoritative.
 

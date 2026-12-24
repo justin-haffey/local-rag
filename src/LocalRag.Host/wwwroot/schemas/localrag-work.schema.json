@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "LocalGhost work conventions",
+  "title": "Local RAG work conventions",
   "description": "Editor validation for .localrag-work.json. Runtime also rejects duplicate keys, symbolic links, and files larger than 64 KiB. Associate this schema in your editor; the configuration itself does not accept a $schema property.",
   "type": "object",
   "additionalProperties": false,

@@ -2,10 +2,10 @@
   <PropertyGroup>
     <AssemblyName>LocalRag.Host</AssemblyName>
     <RootNamespace>LocalRag</RootNamespace>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Company>Ghostworx LLC</Company>
-    <Product>LocalGhost</Product>
-    <Description>LocalGhost — local knowledge and work management for agentic AI workflows.</Description>
+    <Product>Local RAG</Product>
+    <Description>Local RAG — local knowledge and work management for agentic AI workflows.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>

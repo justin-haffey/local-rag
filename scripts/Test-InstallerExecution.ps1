@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$VsixPath,
     [Parameter(Mandatory)][string]$ModelDirectory,
     [Parameter(Mandatory)][string]$TestRoot,
-    [string]$Version = '0.2.1',
+    [string]$Version = '0.2.2',
     [string]$WeaviateEndpoint = 'http://127.0.0.1:18080',
     [string]$IsccPath = (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
 )

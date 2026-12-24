@@ -1,8 +1,8 @@
-# LocalGhost build and installation scripts
+# Local RAG build and installation scripts
 
 This directory contains the scripts used to publish the Windows host, package the VS Code extension, provision the local embedding model, and build the Windows installer.
 
-The product name is **LocalGhost** and the host executable/project is **`LocalRag.Host`**. The Windows x64 package supports one selected vector store: embedded LanceDB or external local Weaviate. None of these scripts install, start, stop, or configure Weaviate or Docker.
+The product name is **Local RAG** and the host executable/project is **`LocalRag.Host`**. The Windows x64 package supports one selected vector store: embedded LanceDB or external local Weaviate. None of these scripts install, start, stop, or configure Weaviate or Docker.
 
 ## Script overview
 
@@ -148,7 +148,7 @@ Final per-user installation
       \- declared native license files
       \- .NET runtime and native dependency files
 
-Mutable per-user LocalGhost data
+Mutable per-user Local RAG data
 \- %LOCALAPPDATA%\LocalRag\
    \- installation.json     # installed host path and version
    \- install-settings.json  # schema-v2 selected provider settings
@@ -165,7 +165,7 @@ VS Code extension (managed by VS Code)
    \- out\installerSettings.js
 ```
 
-The exact VS Code extensions root can differ for Insiders, portable installs, or a custom `--extensions-dir`; use `code --list-extensions --show-versions` to verify registration. The VSIX does not own the host executable. The extension reads `installation.json`, validates the recorded executable, and reports that LocalGhost needs repair if the standalone host is missing or corrupt.
+The exact VS Code extensions root can differ for Insiders, portable installs, or a custom `--extensions-dir`; use `code --list-extensions --show-versions` to verify registration. The VSIX does not own the host executable. The extension reads `installation.json`, validates the recorded executable, and reports that Local RAG needs repair if the standalone host is missing or corrupt.
 
 The 0.2.0 extension identifier is `ghostworx-llc.local-rag` (previously `starlinx-llc.local-rag`). Installer migration registers and verifies the new identifier before removing the old one; if verification fails, the existing registration is retained. Migration preserves `%LOCALAPPDATA%\LocalRag` settings, model files, indexes, and other user data. Reload existing VS Code windows to activate the updated extension; a reload may be needed after setup completes.
 

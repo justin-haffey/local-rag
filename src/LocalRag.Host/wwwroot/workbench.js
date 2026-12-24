@@ -121,7 +121,7 @@
             if (!$("config").value.trim() || !readTarget || normalRoot(readTarget) !== normalRoot(projectRoot)) throw Error("Read this same project in the Project tab before using its configuration for work.");
             scope.projectConfiguration = $("config").value;
         } else if (globalSelection.size) {
-            return LocalGhostProjectFolders.scopeWithGlobals(projectRoot, [...globalSelection], catalog,
+            return LocalRagProjectFolders.scopeWithGlobals(projectRoot, [...globalSelection], catalog,
                 root => api("/api/v1/project-config/read", { projectRoot: root }),
                 (content, root) => api("/api/v1/project-config/validate", { content, projectRoot: root }));
         }

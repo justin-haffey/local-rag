@@ -52,7 +52,7 @@ class SearchResultItem extends vscode.TreeItem {
         this.description = `${result.language}  •  ${result.score.toFixed(2)}`;
         this.tooltip = `${result.symbolName ?? result.relativePath} (${result.startLine}-${result.endLine})`;
         this.contextValue = "localRag.searchResult";
-        this.command = { command: "localRag.openSearchResult", title: "Open LocalGhost result", arguments: [this] };
+        this.command = { command: "localRag.openSearchResult", title: "Open Local RAG result", arguments: [this] };
     }
 }
 
@@ -114,7 +114,7 @@ class LocalRagProvider implements vscode.TreeDataProvider<LocalRagTreeItem> {
         if (!item) return [new IndexedFoldersSection(this.sources.length), new SearchResultsSection(this.results.length)];
         if (item instanceof IndexedFoldersSection) {
             return this.sources.length === 0
-                ? [new LocalRagMessageItem("No project folders are indexed. Right-click a local folder and choose LocalGhost > Index Folder.")]
+                ? [new LocalRagMessageItem("No project folders are indexed. Right-click a local folder and choose Local RAG > Index Folder.")]
                 : this.sources.map(source => new IndexedFolderItem(source));
         }
         if (item instanceof SearchResultsSection) {
@@ -142,7 +142,7 @@ class SourceDecorationProvider implements vscode.FileDecorationProvider {
         if (uri.scheme !== "file" || !this.registeredRoots.has(rootPathHash(uri.fsPath))) return undefined;
         return {
             badge: "R",
-            tooltip: "LocalGhost source",
+            tooltip: "Local RAG source",
             color: new vscode.ThemeColor("gitDecoration.addedResourceForeground"),
             propagate: false
         };
@@ -155,8 +155,8 @@ class SourceDecorationProvider implements vscode.FileDecorationProvider {
 
 export function activate(context: vscode.ExtensionContext): void {
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-    status.text = "$(database) LocalGhost";
-    status.tooltip = "LocalGhost backend is not connected";
+    status.text = "$(database) Local RAG";
+    status.tooltip = "Local RAG backend is not connected";
     status.command = "localRag.showSourceStatus";
     status.show();
     sourceStatusIndicator = status;
@@ -171,7 +171,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(localRag, vscode.window.registerTreeDataProvider("localRag.main", localRag));
 
     context.subscriptions.push(vscode.commands.registerCommand("localRag.search", async () => {
-        const query = await vscode.window.showInputBox({ prompt: "Search LocalGhost", placeHolder: "Describe code, configuration, or an error" });
+        const query = await vscode.window.showInputBox({ prompt: "Search Local RAG", placeHolder: "Describe code, configuration, or an error" });
         if (!query?.trim()) return;
         const client = await ensureBackend(context, status);
         const configUri = await chooseProjectConfiguration();
@@ -219,11 +219,11 @@ export function activate(context: vscode.ExtensionContext): void {
             activeSearchClient = client;
             localRag.updateResults(response.results);
             const suffix = response.truncated ? " Results were truncated." : "";
-            vscode.window.showInformationMessage(`${response.results.length} LocalGhost result${response.results.length === 1 ? "" : "s"} in ${response.elapsedMilliseconds} ms.${suffix}`);
+            vscode.window.showInformationMessage(`${response.results.length} Local RAG result${response.results.length === 1 ? "" : "s"} in ${response.elapsedMilliseconds} ms.${suffix}`);
         } catch (error) {
             if (controller.signal.aborted) return;
             localRag.updateResults([]);
-            vscode.window.showWarningMessage(`LocalGhost search is unavailable. ${safeSearchError(error)}`);
+            vscode.window.showWarningMessage(`Local RAG search is unavailable. ${safeSearchError(error)}`);
         } finally {
             if (activeSearchAbortController === controller) activeSearchAbortController = undefined;
         }
@@ -232,7 +232,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!item) return;
         const target = await resolveSearchResultPath(item.result, context.globalState.get<SourceState[]>(sourceStateKey, []));
         if (!target) {
-            vscode.window.showWarningMessage("This LocalGhost result is not inside an open matching workspace folder.");
+            vscode.window.showWarningMessage("This Local RAG result is not inside an open matching workspace folder.");
             return;
         }
         try {
@@ -251,13 +251,13 @@ export function activate(context: vscode.ExtensionContext): void {
             const chunk = await activeSearchClient.get<ChunkContext>(`/api/v1/chunks/${encodeURIComponent(item.result.chunkId)}`);
             const text = boundedContextText(chunk, item.result, maximumCopiedContextCharacters);
             if (!text) {
-                vscode.window.showWarningMessage("LocalGhost context no longer matches the selected result.");
+                vscode.window.showWarningMessage("Local RAG context no longer matches the selected result.");
                 return;
             }
             await vscode.env.clipboard.writeText(text);
-            vscode.window.showInformationMessage("Bounded LocalGhost context copied with provenance.");
+            vscode.window.showInformationMessage("Bounded Local RAG context copied with provenance.");
         } catch {
-            vscode.window.showWarningMessage("LocalGhost context is unavailable for the selected result.");
+            vscode.window.showWarningMessage("Local RAG context is unavailable for the selected result.");
         }
     }));
 
@@ -329,7 +329,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const target = await selectedFolderSource(context, decorations, status, uri);
         if (!target) return;
         if (!await refreshSelectedFolder(target.client, target.source)) {
-            vscode.window.showInformationMessage("This folder is not indexed by LocalGhost. Choose Index Folder first.");
+            vscode.window.showInformationMessage("This folder is not indexed by Local RAG. Choose Index Folder first.");
             return;
         }
         if (!target.source) return;
@@ -339,7 +339,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const target = await selectedFolderSource(context, decorations, status, uri);
         if (!target) return;
         if (!target.source) {
-            vscode.window.showInformationMessage("This folder is not indexed by LocalGhost.");
+            vscode.window.showInformationMessage("This folder is not indexed by Local RAG.");
             return;
         }
         await showSourceStatus(target.source, target.client, context, decorations);
@@ -353,7 +353,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (!source) return;
         await client.delete(`/api/v1/sources/${encodeURIComponent(source.sourceId)}`);
         await refreshSourceState(context, decorations, client);
-        vscode.window.showInformationMessage(`Removed ${source.displayName} from LocalGhost.`);
+        vscode.window.showInformationMessage(`Removed ${source.displayName} from Local RAG.`);
     }));
     context.subscriptions.push(vscode.commands.registerCommand("localRag.reindexSource", async () => {
         const client = await ensureBackend(context, status);
@@ -366,7 +366,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const client = await ensureBackend(context, status);
         const sources = await refreshSourceState(context, decorations, client);
         if (sources.length === 0) {
-            vscode.window.showInformationMessage("No LocalGhost sources are registered.");
+            vscode.window.showInformationMessage("No Local RAG sources are registered.");
             return;
         }
         const selected = await pickSource(client, sources);
@@ -381,7 +381,7 @@ export function activate(context: vscode.ExtensionContext): void {
         sourceRefreshRunning = true;
         void sourcePollingClient.isLive()
             .then(live => live && sourcePollingClient ? refreshSourceState(context, decorations, sourcePollingClient) : undefined)
-            .catch(() => { status.tooltip = "LocalGhost status is stale; reconnect to review the current host state."; })
+            .catch(() => { status.tooltip = "Local RAG status is stale; reconnect to review the current host state."; })
             .finally(() => { sourceRefreshRunning = false; });
     }, 5000);
     context.subscriptions.push({ dispose: () => { clearInterval(sourcePoll); sourcePollingClient = undefined; } });
@@ -570,8 +570,8 @@ function safeSearchError(error: unknown): string {
     if (error instanceof DOMException && error.name === "AbortError") return "The request was cancelled.";
     if (error instanceof LocalRagClientError) {
         switch (error.status) {
-            case 401: return "Authentication failed. Reconnect LocalGhost or refresh its token.";
-            case 403: return "The selected source is not available to this LocalGhost client.";
+            case 401: return "Authentication failed. Reconnect Local RAG or refresh its token.";
+            case 403: return "The selected source is not available to this Local RAG client.";
             case 400: return "The query or selected filters are invalid.";
             case 409: return "A selected source is paused, resuming, or rebuilding. Review source status and retry after reconciliation.";
             case 408:
@@ -588,13 +588,13 @@ function updateStatusIndicator(sources: readonly SourceState[]): void {
     const recovering = sources.filter(source => ["queued", "running"].includes(source.recovery?.state.toLowerCase() ?? "") || ["Pausing", "Resuming"].includes(source.indexingState ?? "")).length;
     const paused = sources.filter(source => source.indexingState === "Paused" || source.status.toLowerCase() === "paused").length;
     if (degraded > 0) {
-        sourceStatusIndicator.text = `$(warning) LocalGhost (${degraded})`;
+        sourceStatusIndicator.text = `$(warning) Local RAG (${degraded})`;
         sourceStatusIndicator.tooltip = `${degraded} source${degraded === 1 ? " needs" : "s need"} recovery attention. Select to review and retry.`;
     } else if (recovering > 0) {
-        sourceStatusIndicator.text = `$(sync~spin) LocalGhost (${recovering})`;
+        sourceStatusIndicator.text = `$(sync~spin) Local RAG (${recovering})`;
         sourceStatusIndicator.tooltip = `${recovering} source${recovering === 1 ? " is" : "s are"} recovering automatically.`;
     } else {
-        sourceStatusIndicator.text = "$(database) LocalGhost";
+        sourceStatusIndicator.text = "$(database) Local RAG";
         sourceStatusIndicator.tooltip = `${sources.length} registered source${sources.length === 1 ? "" : "s"}; ${paused} paused and excluded from search.`;
     }
 }
@@ -604,7 +604,7 @@ async function ensureBackend(context: vscode.ExtensionContext, status: vscode.St
     const endpoint = settings.get<string>("backendEndpoint", "http://127.0.0.1:5198").replace(/\/$/, "");
     const address = new URL(endpoint);
     if (!["http:", "https:"].includes(address.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(address.hostname) || address.username || address.password || address.pathname !== "/" || address.search || address.hash)
-        throw new Error("LocalGhost backendEndpoint must be a loopback HTTP(S) origin.");
+        throw new Error("Local RAG backendEndpoint must be a loopback HTTP(S) origin.");
     const token = await getOrCreateToken(context);
     const client = new LocalRagClient(endpoint, token);
     if (!await client.isLive()) {
@@ -612,14 +612,14 @@ async function ensureBackend(context: vscode.ExtensionContext, status: vscode.St
         await launchBackend(context, installed, endpoint, token);
         await waitForLive(client);
     }
-    status.text = "$(database) LocalGhost";
+    status.text = "$(database) Local RAG";
     status.tooltip = `Connected to ${endpoint}`;
     return client;
 }
 
 async function launchBackend(context: vscode.ExtensionContext, installed: ResolvedInstallerConfiguration, endpoint: string, token: string): Promise<void> {
     const launcher = path.join(path.dirname(installed.hostExecutable), "Start-LocalRag.ps1");
-    try { await fs.access(launcher); } catch { throw new Error(`LocalGhost launcher is missing at ${launcher}. Repair the installation.`); }
+    try { await fs.access(launcher); } catch { throw new Error(`Local RAG launcher is missing at ${launcher}. Repair the installation.`); }
     await new Promise<void>((resolve, reject) => {
         const launch = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", launcher, "-NoBrowser", "-Endpoint", endpoint], {
             windowsHide: true,
@@ -627,7 +627,7 @@ async function launchBackend(context: vscode.ExtensionContext, installed: Resolv
             stdio: ["ignore", "ignore", "ignore"]
         });
         launch.once("error", reject);
-        launch.once("exit", code => code === 0 ? resolve() : reject(new Error(`LocalGhost launcher failed (${code}). Open LocalGhost independently to inspect startup diagnostics.`)));
+        launch.once("exit", code => code === 0 ? resolve() : reject(new Error(`Local RAG launcher failed (${code}). Open Local RAG independently to inspect startup diagnostics.`)));
     });
 }
 
@@ -648,7 +648,7 @@ async function waitForLive(client: LocalRagClient): Promise<void> {
         if (await client.isLive()) return;
         await new Promise(resolve => setTimeout(resolve, 500));
     }
-    throw new Error("The LocalGhost backend did not become ready. Check the selected vector-store provider diagnostics, verify the installed native assets or external Weaviate endpoint as applicable, and confirm the verified ONNX model assets are installed.");
+    throw new Error("The Local RAG backend did not become ready. Check the selected vector-store provider diagnostics, verify the installed native assets or external Weaviate endpoint as applicable, and confirm the verified ONNX model assets are installed.");
 }
 
 async function resolveFolder(uri?: vscode.Uri): Promise<vscode.Uri | undefined> {
@@ -659,7 +659,7 @@ async function resolveFolder(uri?: vscode.Uri): Promise<vscode.Uri | undefined> 
         } catch {
             // Fall through to the folder-only message below.
         }
-        vscode.window.showErrorMessage("Choose a local folder to use LocalGhost Explorer actions.");
+        vscode.window.showErrorMessage("Choose a local folder to use Local RAG Explorer actions.");
         return undefined;
     }
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -670,7 +670,7 @@ async function resolveFolder(uri?: vscode.Uri): Promise<vscode.Uri | undefined> 
 async function pickSource(client: LocalRagClient, sources?: SourceState[]): Promise<SourceState | undefined> {
     const values = sources ?? await client.get<SourceState[]>("/api/v1/sources");
     const picks = values.map(source => ({ label: source.displayName, description: recoveryPresentation(source).label, source }));
-    return (await vscode.window.showQuickPick(picks, { placeHolder: "Select a LocalGhost source" }))?.source;
+    return (await vscode.window.showQuickPick(picks, { placeHolder: "Select a Local RAG source" }))?.source;
 }
 
 class LocalRagClient {
@@ -701,6 +701,6 @@ class LocalRagClient {
 
 class LocalRagClientError extends Error {
     public constructor(public readonly status: number) {
-        super(`LocalGhost request failed with status ${status}.`);
+        super(`Local RAG request failed with status ${status}.`);
     }
 }

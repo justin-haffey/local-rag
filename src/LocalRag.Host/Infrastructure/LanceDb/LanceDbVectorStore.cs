@@ -24,7 +24,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
     private int _activeOperations;
 
     public string ResetTarget => $"lancedb:{_options.Table}";
-    public string ResetDescription => "the owned LocalGhost LanceDB table";
+    public string ResetDescription => "the owned Local RAG LanceDB table";
 
     public LanceDbVectorStore(IOptions<LocalRagOptions> options, InstallationOwnershipStore ownershipStore)
         : this(
@@ -75,7 +75,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
             catch (IOException)
             {
                 throw new LanceDbConfigurationException(
-                    "The embedded LanceDB path is already owned by another LocalGhost host.");
+                    "The embedded LanceDB path is already owned by another Local RAG host.");
             }
 
             try
@@ -199,7 +199,7 @@ public sealed class LanceDbVectorStore : IVectorStore, IManagementVectorStore, I
         await EnsureReadyAsync(cancellationToken);
         if (!await VerifyOwnershipAsync(ownershipId, cancellationToken))
         {
-            throw new InvalidOperationException("The configured LanceDB table is not owned by this LocalGhost installation.");
+            throw new InvalidOperationException("The configured LanceDB table is not owned by this Local RAG installation.");
         }
         await Task.Run(
             () => _native!.ResetOwned(_database!, ownershipId, cancellationToken),

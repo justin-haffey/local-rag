@@ -9,7 +9,7 @@
     function config() {
         const value = JSON.parse($("config").value);
         if (value.schemaVersion !== 2) throw Error("Choose Set up indexed folders first. Version one remains available in Configuration JSON.");
-        value.indexedFolders = LocalGhostProjectFolders.normalize(value.indexedFolders);
+        value.indexedFolders = LocalRagProjectFolders.normalize(value.indexedFolders);
         return value;
     }
     function write(value) {
@@ -33,16 +33,16 @@
         requireRead();
         if ($("config").value.trim() && JSON.parse($("config").value).schemaVersion === 1)
             await api("/api/v1/project-config/validate", { content: $("config").value, projectRoot: $("projectRoot").value });
-        write(LocalGhostProjectFolders.upgrade($("config").value, instanceId, $("projectRoot").value, catalog));
+        write(LocalRagProjectFolders.upgrade($("config").value, instanceId, $("projectRoot").value, catalog));
         notice("Version-two draft ready. Add child folders and preview; nothing has been applied or saved.");
     });
     $("addIndexedFolder").onclick = () => run(() => {
         requireRead(); const value = config();
-        value.indexedFolders = LocalGhostProjectFolders.normalize([...value.indexedFolders, LocalGhostProjectFolders.relative($("projectRoot").value, $("indexedFolderInput").value)]);
+        value.indexedFolders = LocalRagProjectFolders.normalize([...value.indexedFolders, LocalRagProjectFolders.relative($("projectRoot").value, $("indexedFolderInput").value)]);
         write(value); $("indexedFolderInput").value = "";
     });
     $("browseIndexedFolder").addEventListener("click", event => {
-        try { requireRead(); $("indexedFolderInput").value = LocalGhostProjectFolders.browsePath($("projectRoot").value, $("indexedFolderInput").value); }
+        try { requireRead(); $("indexedFolderInput").value = LocalRagProjectFolders.browsePath($("projectRoot").value, $("indexedFolderInput").value); }
         catch (error) { event.stopImmediatePropagation(); notice(error.message); }
     }, true);
     $("projectRoot").addEventListener("input", invalidate);

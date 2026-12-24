@@ -1,7 +1,7 @@
 (function (root, factory) {
     const api = factory();
     if (typeof module === "object" && module.exports) module.exports = api;
-    else root.LocalGhostProjectFolders = api;
+    else root.LocalRagProjectFolders = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
     "use strict";
     function normalize(folders) {
